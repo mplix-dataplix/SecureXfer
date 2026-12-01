@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Something went wrong - My Drive</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="auth-wrapper">
+    <main class="auth-card">
+        <div class="auth-header">
+            <h1>Something went wrong</h1>
+            <p>The page you asked for is not available.</p>
+        </div>
+        <a class="btn btn-primary btn-full" th:href="@{/dashboard}">Back to My Drive</a>
+    </main>
+</div>
+</body>
+</html>

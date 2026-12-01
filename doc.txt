@@ -1,0 +1,139 @@
+My Drive - login and registration
+
+
+
+Run
+1. Create an empty database `my_drive` (MySQLor MariaDB ).
+2. `cp .env.example .env` and edit it.
+3. `mvn spring-boot:run` and open http://localhost:8080
+
+| Variable | Required | Meaning |
+|---|---|---|
+| DB_URL | yes | jdbc:mysql://localhost:3306/my_drive, jdbc:mariadb://... |
+| DB_USERNAME / DB_PASSWORD | yes | database credentials |
+| SESSION_TIMEOUT_MINUTES | no (5) | idle timeout |
+| COOKIE_SECURE | no (false) | true behind HTTPS |{For localtest false}
+
+MySQL- jdbc:mysql://localhost:3306/my_drive
+MariaDB- jdbc:mariadb://localhost:3306/my_drive
+
+# MariaDB
+mariadb -u root -p < db/setup-mariadb.sql
+# MySQL
+mysql -u root -p < db/setup-mysql.sql
+
+
+Security Implementation
+-Password Hashing- BCryptPasswordEncoder for password hashing. 
+COnfigured with work factor 12
+-CSRF Protection- Uses Spring Security CSRF protection to defend against Cross-Site Request Forgery (CSRF) attacks.
+-Session- Server-side session inactivity timeout (default: 5 minutes)
+Protected responses use no-store cache-control headers.
+
+
+
+Project files
+security/SecurityConfig:
+-BCrypt hashing used for storing user's pssword in database
+-Security filter chain where a non user is allowed to access register and login page and only the authenticated user is allowed to access dashboard
+
+security/IdleTimeoutFilter- 
+-checks user inactivity by tracking the last active time of an authenticated user
+-handles session expiration
+-calculates remaining time
+
+model/User- 
+-model data for User object
+-stores the attributes like username, password, userid, createdAt fields
+
+dao/UserDAO:
+- It is a Data access object which is used to communicate with database through sql queries      
+-used to insert a new user into the database 
+- used to fetch the required user from the database
+
+service/UserService- 
+-registration rules: username and password rules
+-login lookup: search up on a user using DAO and confirming if the hashed passwords match
+
+controller/AuthController-
+-allows certain pages to be accessed by anyone and a few by an authenticated user 
+-manages user registration like validating registration details through UserService
+-displaying errors
+-redirects to the login page after successful registration
+
+controller/DashboardController- 
+-Handles home redirection- from / to /dashboard
+-displays dashboard of the respective user
+-manages session timeoutp displaying the session expiry information
+
+controller/SessionController- 
+-Checks session status and remaining time.
+-Handles keep-alive requests to return the current session's remaining time 
+-returns session information-sends authenticaion status and remaining session time as a JSON response 
+
+templates/login-
+provides login interface for existing users to enter their credentials and access the application
+
+templates/register-
+Provides registration form for new users to create an account
+
+templates/dashboard-
+displays the users's dashboard after successful login. 
+Files and folder uploading interface to be done here
+
+templates/error:
+displays an error message when an unexpected error or an application issue occurs
+
+static/css/app.css:
+Contains the application's styling, layouts, colours, fonts, buttons, forms
+
+staticjs/auth.js
+Handles client side authentication related functionality such as login and registration form interactions and their validation
+
+static/js/session.js
+Manages session timeout on client side
+alert users before sessione expiry
+
+
+Dataflow Diagram
+              USER
+                │
+                ∇
+          LOGIN / REGISTER
+                │
+                ∇
+       SPRING SECURITY CONFIG
+                │
+                ∇
+          AUTH CONTROLLER
+                │
+                ∇
+           USER SERVICE
+                │
+                ∇
+             USER DAO
+                │
+                ∇
+          MARIADB DATABASE
+                │
+                ∇
+       AUTHENTICATION RESULT
+                │
+                ∇
+            DASHBOARD
+                │
+                ∇
+          THYMELEAF VIEW
+                │
+                ∇
+              USER
+
+
+User: Enters login or registration details.
+Spring Security: Applies authentication and security rules.
+AuthController: Receives the login or registration request.
+UserService: Applies validation and business logic.
+UserDAO: Executes SQL queries.
+MariaDB: Stores and retrieves user information.
+Dashboard: Displays information after successful login.
+Thymeleaf: Renders the HTML page in the browser.

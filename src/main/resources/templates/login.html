@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in - My Drive</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div class="auth-wrapper">
+    <main class="auth-card">
+        <div class="brand-mark"><div class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div><span>My Drive</span></div>
+
+        <div class="auth-header">
+            <h1>Welcome back</h1>
+            <p>Sign in to access your files and folders.</p>
+        </div>
+
+        <div th:if="${param.expired}" class="alert alert-warn" role="alert">Your session expired because of inactivity. Please sign in again.</div>
+        <div th:if="${param.error}" class="alert alert-error" role="alert">Invalid username or password.</div>
+        <div th:if="${param.locked}" class="alert alert-error" role="alert">Too many failed attempts. Please try again in 15 minutes.</div>
+        <div th:if="${param.logout}" class="alert alert-success" role="status">You have been signed out.</div>
+        <div th:if="${param.registered}" class="alert alert-success" role="status">Account created. You can sign in now.</div>
+
+        <form th:action="@{/login}" method="post" data-form="login" novalidate>
+            <div class="form-group">
+                <label for="username">Username</label>
+                <div class="input-wrapper">
+                    <input id="username" class="form-control" type="text" name="username" required autofocus
+                           maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false"
+                           aria-describedby="username-error">
+                </div>
+                <p id="username-error" class="field-error" data-error-for="username" role="alert"></p>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <div class="input-wrapper">
+                    <input id="password" class="form-control" type="password" name="password" required
+                           autocomplete="current-password" aria-describedby="password-error">
+                    <button type="button" class="toggle-password" aria-label="Show password" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                </div>
+                <p id="password-error" class="field-error" data-error-for="password" role="alert"></p>
+                <p class="hint warn" data-caps hidden>Caps Lock is on.</p>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+        </form>
+
+        <div class="auth-footer">Don't have an account? <a th:href="@{/register}">Create one</a></div>
+    </main>
+</div>
+<script th:src="@{/js/auth.js}" defer></script>
+</body>
+</html>
