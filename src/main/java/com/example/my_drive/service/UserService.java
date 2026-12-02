@@ -102,4 +102,30 @@ public class UserService implements UserDetailsService {
     private static String normalize(String username) {
         return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
     }
+
+    public User findByUsername(String username)
+    {
+        return userDAO.findByUsername(normalize(username));
+    }
+
+    public String changePassword(String username,String currentPassword,String newPassword,String confirmNewPassword) {
+        User user=userDAO.findByUsername(normalize(username));
+        if (user==null) 
+            return "Account not found.";
+
+        if(currentPassword.getBytes(StandardCharsets.UTF_8).length>MAX_PASSWORD_BYTES || !passwordEncoder.matches(currentPassword,user.getPassword())) 
+        {
+            return "Current password is incorrect.";
+        }
+
+        if(newPassword.equals(currentPassword)) 
+            return "New password must be different from your current password.";
+        
+        String error=validatePassword(user.getUsername(),newPassword,confirmNewPassword);
+        if(error!=null) 
+            return error;
+
+        userDAO.updatePassword(user.getUserId(),passwordEncoder.encode(newPassword));
+        return null;
+    }
 }

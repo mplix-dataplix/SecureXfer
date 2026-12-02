@@ -19,6 +19,10 @@
     --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px;
 }
 
+a.pill { text-decoration: none; }
+a.pill:hover { background: var(--bg-surface-elevated); color: var(--text-primary); }
+.card + .card { margin-top: 20px; }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 

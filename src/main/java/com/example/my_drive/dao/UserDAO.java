@@ -37,4 +37,9 @@ public class UserDAO {
      {
         jdbcTemplate.update("insert into users (user_id, username, email, password_hash) values (?, ?, ?, ?)",user.getUserId(),user.getUsername(),user.getEmail(),user.getPassword());
     }
+
+    public void updatePassword(String userId,String passwordHash) {
+        jdbcTemplate.update("update users set password_hash = ? where user_id = ?",passwordHash,userId);
+    }
+
 }
