@@ -23,7 +23,7 @@ import java.time.Duration;
 @Configuration
 public class SecurityConfig {
 
-    private static final String CSP= "default-src 'none'; script-src 'self'; style-src 'self'; "+ "img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    private static final String CSP= "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
     @Bean
     public PasswordEncoder passwordEncoder()
@@ -60,8 +60,7 @@ public class SecurityConfig {
                 .deleteCookies("JSESSIONID")
                 .addLogoutHandler(new HeaderWriterLogoutHandler(new ClearSiteDataHeaderWriter(
                         ClearSiteDataHeaderWriter.Directive.CACHE,
-                        ClearSiteDataHeaderWriter.Directive.COOKIES,
-                        ClearSiteDataHeaderWriter.Directive.STORAGE))))
+                        ClearSiteDataHeaderWriter.Directive.COOKIES ))))
 
             .requestCache(cache -> cache.requestCache(new NullRequestCache()))
             .exceptionHandling(ex -> ex
@@ -80,14 +79,10 @@ public class SecurityConfig {
 
 
     private void notSignedIn(HttpServletRequest request, HttpServletResponse response,AuthenticationException ex) throws IOException {
-        boolean expired=request.getRequestedSessionId() != null && !request.isRequestedSessionIdValid();
-        if (isScriptCall(request)) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-            response.getWriter().write("{\"authenticated\":false}");
-        } else {
+        boolean expired=request.getAttribute(IdleTimeoutFilter.IDLE_EXPIRED) != null;
+        
             response.sendRedirect(request.getContextPath() + "/login" + (expired ? "?expired" : ""));
-        }
+        
     }
 
   
@@ -95,18 +90,13 @@ public class SecurityConfig {
         if (!(ex instanceof CsrfException)) 
             {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
         }
-         else if (isScriptCall(request)) 
-            {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-        } 
-        else {
+         
             String page= "/register".equals(request.getServletPath()) ? "/register" : "/login";
             response.sendRedirect(request.getContextPath() +page+ "?expired");
         }
-    }
+    
 
-    private boolean isScriptCall(HttpServletRequest request) {
-        return request.getServletPath().startsWith("/api/") || "XMLHttpRequest".equals(request.getHeader("X-Requested-With"));
-    }
+    
 }

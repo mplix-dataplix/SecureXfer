@@ -14,7 +14,7 @@ import java.time.Duration;
 public class IdleTimeoutFilter extends OncePerRequestFilter {
 
     public static final String LAST_ACTIVE= "app.lastActiveAt";
-    static final String PASSIVE_PATH= "/api/session/status";
+    public static final String IDLE_EXPIRED= "app.idleExpired";
 
     private final long timeoutMillis;
 
@@ -35,9 +35,10 @@ public class IdleTimeoutFilter extends OncePerRequestFilter {
                     Long last=(Long) session.getAttribute(LAST_ACTIVE);
                     if(last!=null && now-last >=timeoutMillis)
                          {
+                        request.setAttribute(IDLE_EXPIRED, Boolean.TRUE);
                         session.invalidate();
                     } 
-                    else if(last==null || !PASSIVE_PATH.equals(request.getServletPath())) 
+                    else 
                         {
                         session.setAttribute(LAST_ACTIVE,now);
                     }
@@ -50,22 +51,4 @@ public class IdleTimeoutFilter extends OncePerRequestFilter {
         chain.doFilter(request,response);
     }
 
-    public static long remainingSeconds(HttpSession session,long timeoutMinutes) {
-        if(session==null) 
-            {
-            return 0;
-        }
-
-        try 
-        {
-            Object value=session.getAttribute(LAST_ACTIVE);
-            long last=value instanceof Long l ? l : System.currentTimeMillis();
-            long left=Duration.ofMinutes(timeoutMinutes).toMillis() - (System.currentTimeMillis()-last);
-            return Math.max(0, left/1000);
-        } 
-        catch(IllegalStateException invalidated) 
-        {
-            return 0;
-        }
-    }
 }

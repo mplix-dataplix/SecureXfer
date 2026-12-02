@@ -35,8 +35,7 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Page restored from the back/forward cache stays hidden until the server confirms the session. */
-html.locked body { visibility: hidden; }
+
 
 /* ---------- auth pages ---------- */
 .auth-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -106,7 +105,7 @@ html.locked body { visibility: hidden; }
 .navbar .brand-mark { margin-bottom: 0; }
 .nav-actions { display: flex; align-items: center; gap: 12px; }
 .pill { background: var(--bg-input); border: 1px solid var(--border-subtle); padding: 6px 14px; border-radius: 999px; font-size: 0.85rem; color: var(--text-secondary); }
-.pill.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+
 .container { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
 .card { background: #fff; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 28px; }
 .card h1 { font-size: 1.4rem; margin-bottom: 6px; }
@@ -116,11 +115,5 @@ html.locked body { visibility: hidden; }
 .stat-list li:last-child { border-bottom: none; }
 .stat-list strong { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
 
-.modal-backdrop { position: fixed; inset: 0; background: rgba(45, 36, 30, .55); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
-.modal-backdrop.active { display: flex; }
-.modal-box { background: #fff; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); max-width: 400px; width: 100%; padding: 24px; }
-.modal-box h2 { font-size: 1.1rem; margin-bottom: 8px; }
-.modal-box p { color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 20px; }
-.modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
 @media (max-width: 480px) { .auth-card { padding: 28px 20px; } .rules { grid-template-columns: 1fr; } }
