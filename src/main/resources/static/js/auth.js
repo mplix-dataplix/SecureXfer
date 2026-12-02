@@ -3,6 +3,8 @@
 
     const USERNAME_RE= /^[A-Za-z0-9._-]{3,30}$/;
     const USERNAME_MSG= 'Use 3-30 letters, numbers, dots, underscores or hyphens.';
+    const EMAIL_RE= /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
+    const EMAIL_MAX=254;
     const PW_MIN=10;
     const PW_MAX_BYTES=72;
     const utf8Length = (s) => new TextEncoder().encode(s).length;
@@ -30,7 +32,7 @@
 
     function initForm(form) {
         const isRegister=form.dataset.form === 'register';
-        const { username, password, confirmPassword } = form.elements;
+        const { username,email, password, confirmPassword } = form.elements;
         const submit=form.querySelector('button[type="submit"]');
         const submitLabel=submit.textContent;
         const caps=form.querySelector('[data-caps]');
@@ -54,6 +56,12 @@
                 const v=username.value.trim();
                 return !v ? 'Enter a username.' : USERNAME_RE.test(v) ? '' : USERNAME_MSG;
             },
+            email() {
+                const v=email.value.trim();
+                if(!v)
+                     return 'Enter your email address.';
+                return v.length <= EMAIL_MAX && EMAIL_RE.test(v) ? '' : 'Enter a valid email address.';
+            },
             password() {
                 const p=password.value;
                 if(!p) 
@@ -72,7 +80,7 @@
             },
         };
 
-        const fields=[username, password,confirmPassword].filter(Boolean);
+        const fields=[username,email, password,confirmPassword].filter(Boolean);
         const check=(field) => show(field,validators[field.name]());
 
         function updateStrength() {

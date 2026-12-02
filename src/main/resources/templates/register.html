@@ -32,6 +32,16 @@
                 <p class="hint">3-30 characters: letters, numbers, dots, underscores, hyphens. Not case-sensitive.</p>
             </div>
 
+                        <div class="form-group">
+                <label for="email">Email</label>
+                <div class="input-wrapper">
+                    <input id="email" class="form-control" type="email" name="email" th:value="${email}" required
+                           maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"
+                           aria-describedby="email-error">
+                </div>
+                <p id="email-error" class="field-error" data-error-for="email" role="alert"></p>
+            </div>
+            
             <div class="form-group">
                 <label for="password">Password</label>
                 <div class="input-wrapper">

@@ -20,6 +20,8 @@ public class UserService implements UserDetailsService {
     private static final String USERNAME_REGEX ="^[A-Za-z0-9._-]{3,30}$";
     private static final int MIN_PASSWORD_LENGTH =10;
     private static final int MAX_PASSWORD_BYTES =72; 
+    private static final int MAX_EMAIL_LENGTH = 254;
+    private static final String EMAIL_REGEX ="^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.[A-Za-z]{2,}$";
     private final UserDAO userDAO;
     private final PasswordEncoder passwordEncoder;
 
@@ -28,38 +30,62 @@ public class UserService implements UserDetailsService {
         this.passwordEncoder=passwordEncoder;
     }
 
-    public String register(String username,String password,String confirmPassword) 
+    public String register(String username,String email,String password,String confirmPassword) 
     {
         String name=normalize(username);
+        String mail=normalize(email);
         if(!name.matches(USERNAME_REGEX)) 
             {
             return "Username must be 3-30 characters: letters, numbers, dots, underscores or hyphens.";
         }
-        if(password.length()<MIN_PASSWORD_LENGTH) {
-            return "Password must be at least " +MIN_PASSWORD_LENGTH+ " characters.";
+        if (mail.length() > MAX_EMAIL_LENGTH || !mail.matches(EMAIL_REGEX)) {
+            return "Enter a valid email address.";
         }
-        if(password.getBytes(StandardCharsets.UTF_8).length>MAX_PASSWORD_BYTES) {
+        String passwordError=validatePassword(name,password,confirmPassword);
+        if(passwordError!=null)
+             {
+            return passwordError;
+        }
+        if(userDAO.findByUsername(name)!= null) 
+        {
+            return "That username is already taken.";
+        }
+        if (userDAO.findByEmail(mail)!=null) 
+            return "That email address is already registered.";
+        
+
+        try {
+            userDAO.save(new User(UUID.randomUUID().toString(),name,mail,passwordEncoder.encode(password)));
+            return null;
+        } 
+        catch (DataIntegrityViolationException duplicate) 
+        {
+           return userDAO.findByEmail(mail)!=null? "That email address is already registered.": "That username is already taken.";
+        }
+    }
+
+    private String validatePassword(String name,String password,String confirmPassword) 
+    {
+        if(password.length()<MIN_PASSWORD_LENGTH)
+             {
+            return "Password must be at least "+MIN_PASSWORD_LENGTH + " characters.";
+        }
+        if(password.getBytes(StandardCharsets.UTF_8).length>MAX_PASSWORD_BYTES) 
+            {
             return "Password is too long (maximum " +MAX_PASSWORD_BYTES+ " bytes).";
         }
         if(!password.matches(".*[a-z].*") || !password.matches(".*[A-Z].*")|| !password.matches(".*[0-9].*") || !password.matches(".*[^A-Za-z0-9].*")) {
             return "Password needs a lowercase letter, an uppercase letter, a number and a symbol.";
         }
-        if (password.toLowerCase(Locale.ROOT).contains(name)) {
+        if(password.toLowerCase(Locale.ROOT).contains(name)) 
             return "Password must not contain your username.";
-        }
-        if (!password.equals(confirmPassword)) {
+        
+        if (!password.equals(confirmPassword)) 
             return "Passwords do not match.";
-        }
-
-        try {
-            userDAO.save(new User(UUID.randomUUID().toString(), name, passwordEncoder.encode(password)));
-            return null;
-        } 
-        catch (DataIntegrityViolationException duplicate) 
-        {
-            return "That username is already taken.";
-        }
+        
+        return null;
     }
+
 
     @Override
     public UserDetails loadUserByUsername(String username) {

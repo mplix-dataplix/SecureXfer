@@ -30,12 +30,13 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public String registerUser(@RequestParam(defaultValue = "") String username,@RequestParam(defaultValue = "") String password,@RequestParam(defaultValue = "") String confirmPassword,Model model) {
-        String error=userService.register(username,password,confirmPassword);
+    public String registerUser(@RequestParam(defaultValue = "") String username,@RequestParam(defaultValue = "") String email,@RequestParam(defaultValue = "") String password,@RequestParam(defaultValue = "") String confirmPassword,Model model) {
+        String error=userService.register(username,email,password,confirmPassword);
         if(error!=null) 
             {
             model.addAttribute("error",error);
             model.addAttribute("username",username);
+            model.addAttribute("email",email);
             return "register";
         }
         return "redirect:/login?registered";

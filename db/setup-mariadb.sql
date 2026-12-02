@@ -12,6 +12,7 @@ USE my_drive;
 CREATE TABLE IF NOT EXISTS users (
     user_id       VARCHAR(36)  NOT NULL PRIMARY KEY,
     username      VARCHAR(30)  NOT NULL UNIQUE,
+    email         VARCHAR(254) NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
