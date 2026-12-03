@@ -6,16 +6,22 @@
     <meta name="app-base" th:content="@{/}">
     <meta name="csrf-header" th:content="${_csrf.headerName}">
     <meta name="csrf-token" th:content="${_csrf.token}">
-    <title>Profile - My Drive</title>
+    <title>Change Password</title>
     <link rel="icon" href="data:,">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <header class="navbar">
     <div class="navbar-inner">
-        <a class="brand-mark" th:href="@{/dashboard}" style="text-decoration:none;color:inherit"><div class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div><span>My Drive</span></a>
+        <a class="brand-mark" th:href="@{/dashboard}" style="text-decoration:none;color:inherit">
+            <img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>My Drive</span></a>
         <div class="nav-actions">
-            <a class="pill" th:href="@{/profile}" th:text="${username}">user</a>
+            <details class="user-menu">
+    <summary class="pill" th:text="${username}">user</summary>
+    <div class="menu">
+        <a th:href="@{/profile}">Change password</a>
+            </div>
+        </details>
             <form id="logoutForm" th:action="@{/logout}" method="post">
                 <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
             </form>
@@ -24,15 +30,7 @@
 </header>
 
 <main class="container">
-    <section class="card">
-        <h1>Your profile</h1>
-        <ul class="stat-list">
-            <li><span>Username</span><strong th:text="${username}">user</strong></li>
-            <li><span>Email</span><strong th:text="${email} ?: 'Not set'">user@example.com</strong></li>
-            <li><span>Role</span><strong th:text="${role}">USER</strong></li>
-        </ul>
-    </section>
-
+   
     <section class="card">
         <h1>Change password</h1>
         <p>You will be signed out after changing it and will need to sign in again.</p>

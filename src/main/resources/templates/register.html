@@ -10,7 +10,8 @@
 <body>
 <div class="auth-wrapper">
     <main class="auth-card">
-        <div class="brand-mark"><div class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div><span>My Drive</span></div>
+        <div class="brand-mark">
+            <img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>My Drive</span></div>
 
         <div class="auth-header">
             <h1>Create your account</h1>
@@ -32,15 +33,7 @@
                 <p class="hint">3-30 characters: letters, numbers, dots, underscores, hyphens. Not case-sensitive.</p>
             </div>
 
-                        <div class="form-group">
-                <label for="email">Email</label>
-                <div class="input-wrapper">
-                    <input id="email" class="form-control" type="email" name="email" th:value="${email}" required
-                           maxlength="254" autocomplete="email" autocapitalize="none" spellcheck="false"
-                           aria-describedby="email-error">
-                </div>
-                <p id="email-error" class="field-error" data-error-for="email" role="alert"></p>
-            </div>
+                     
             
             <div class="form-group">
                 <label for="password">Password</label>

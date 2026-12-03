@@ -10,11 +10,16 @@
 <body>
 <header class="navbar">
     <div class="navbar-inner">
-        <div class="brand-mark"><div class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div><span>My Drive</span></div>
+        <div class="brand-mark"><img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>My Drive</span></div>
         <div class="nav-actions">
             
-                        <a class="pill" th:href="@{/profile}" th:text="${username}">user</a>
-            
+    <details class="user-menu">
+    <summary class="pill" th:text="${username}">user</summary>
+        <div class="menu">
+            <a th:href="@{/profile}">Change password</a>
+        </div>
+    </details>
+                
         </div>
     </div>
 </header>

@@ -9,7 +9,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.example.my_drive.model.Role;
-import java.util.List;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
@@ -21,8 +21,6 @@ public class UserService implements UserDetailsService {
     private static final String USERNAME_REGEX ="^[A-Za-z0-9._-]{3,30}$";
     private static final int MIN_PASSWORD_LENGTH =10;
     private static final int MAX_PASSWORD_BYTES =72; 
-    private static final int MAX_EMAIL_LENGTH = 254;
-    private static final String EMAIL_REGEX ="^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.[A-Za-z]{2,}$";
     private final UserDAO userDAO;
     private final PasswordEncoder passwordEncoder;
 
@@ -31,33 +29,30 @@ public class UserService implements UserDetailsService {
         this.passwordEncoder=passwordEncoder;
     }
 
-    public String register(String username,String email,String password,String confirmPassword) 
+    public String register(String username,String password,String confirmPassword) 
     {
-        return createAccount(username,email,password,confirmPassword,Role.USER);
+        return createAccount(username,password,confirmPassword,Role.USER);
 
     }
 
-    public String createAccountAsAdmin(String username,String email,String password,String confirmPassword,String roleName) 
+    public String createAccountAsAdmin(String username,String password,String confirmPassword,String roleName) 
     {
         Role role=Role.fromString(roleName);
         if(role==null) 
         {
             return "Choose a valid role";
         }
-        return createAccount(username,email,password,confirmPassword,role);
+        return createAccount(username,password,confirmPassword,role);
     }
 
-    private String createAccount(String username,String email,String password,String confirmPassword,Role role)
+    private String createAccount(String username,String password,String confirmPassword,Role role)
      {
         String name=normalize(username);
-        String mail=normalize(email);
         if(!name.matches(USERNAME_REGEX)) 
             {
             return "Username must be 3-30 characters: letters, numbers, dots, underscores or hyphens.";
         }
-        if (mail.length() > MAX_EMAIL_LENGTH || !mail.matches(EMAIL_REGEX)) {
-            return "Enter a valid email address.";
-        }
+        
         String passwordError=validatePassword(name,password,confirmPassword);
         if(passwordError!=null)
              {
@@ -67,44 +62,18 @@ public class UserService implements UserDetailsService {
         {
             return "That username is already taken.";
         }
-        if (userDAO.findByEmail(mail)!=null) 
-            return "That email address is already registered.";
         
 
         try {
-            userDAO.save(new User(UUID.randomUUID().toString(),name,mail,passwordEncoder.encode(password),role));
+            userDAO.save(new User(UUID.randomUUID().toString(),name,passwordEncoder.encode(password),role));
             return null;
         } 
         catch (DataIntegrityViolationException duplicate) 
         {
-           return userDAO.findByEmail(mail)!=null? "That email address is already registered.": "That username is already taken.";
+           return "That username is already taken.";
         }
     }
 
-
-    public List<User> listUsers()
-    {
-        return userDAO.findAll();
-    }
-
-    public String changeRole(String adminUsername,String targetUserId,String roleName) 
-    {
-        Role role=Role.fromString(roleName);
-        if(role==null) {
-            return "Choose a valid role.";
-        }
-        User target=userDAO.findById(targetUserId);
-        if (target==null)
-        {
-            return "Account not found.";
-        }
-        if(target.getUsername().equals(normalize(adminUsername)))
-        {
-            return "You cannot change your own role.";
-        }
-        userDAO.updateRole(target.getUserId(),role);
-        return null;
-    }
 
     private String validatePassword(String name,String password,String confirmPassword) 
     {

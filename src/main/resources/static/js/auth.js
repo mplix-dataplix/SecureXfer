@@ -8,6 +8,10 @@
     const PW_MIN=10;
     const PW_MAX_BYTES=72;
     const utf8Length = (s) => new TextEncoder().encode(s).length;
+    let lastLinkPress = 0;
+    document.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('a, button')) lastLinkPress = Date.now();
+    }, true);
 
     const RULES = {
         length: (p) => p.length >= PW_MIN,
@@ -32,7 +36,7 @@
 
     function initForm(form) {
         const isRegister=form.dataset.form === 'register';
-        const { username,email, password, confirmPassword } = form.elements;
+        const { username, password, confirmPassword } = form.elements;
         const submit=form.querySelector('button[type="submit"]');
         const submitLabel=submit.textContent;
         const caps=form.querySelector('[data-caps]');
@@ -80,7 +84,7 @@
             },
         };
 
-        const fields=[username,email, password,confirmPassword].filter(Boolean);
+        const fields=[username,password,confirmPassword].filter(Boolean);
         const check=(field) => show(field,validators[field.name]());
 
         function updateStrength() {
@@ -99,7 +103,10 @@
         fields.forEach((field) => {
             if (slot(field)?.textContent.trim()) 
                 field.setAttribute('aria-invalid', 'true'); 
-            field.addEventListener('blur', () => { touched.add(field); check(field); });
+            field.addEventListener('blur', () => {
+            if (Date.now() - lastLinkPress < 500) return;
+                touched.add(field); check(field);
+            });
             field.addEventListener('input', () => {
                 if(field===password) updateStrength();
                 if(field===username && isRegister) updateStrength();

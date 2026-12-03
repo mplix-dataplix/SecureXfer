@@ -10,10 +10,16 @@
 <body>
 <header class="navbar">
     <div class="navbar-inner">
-        <a class="brand-mark" th:href="@{/dashboard}"><div class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div><span>My Drive</span></a>
+        <a class="brand-mark" th:href="@{/dashboard}"><img class="brand-logo" th:src="@{/img/logo.png}" alt="">
+            <span>My Drive</span></a>
         <div class="nav-actions">
             <span class="pill">Admin</span>
-            <a class="pill" th:href="@{/profile}" th:text="${username}">admin</a>
+            <details class="user-menu">
+                <summary class="pill" th:text="${username}">user</summary>
+                <div class="menu">
+                    <a th:href="@{/profile}">Change password</a>
+                </div>
+            </details>
             <form th:action="@{/logout}" method="post">
                 <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
             </form>
@@ -35,11 +41,7 @@
                 <input id="username" class="form-control" type="text" name="username" th:value="${formUsername}"
                        required maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false">
             </div>
-            <div class="form-group">
-                <label for="email">Email</label>
-                <input id="email" class="form-control" type="email" name="email" th:value="${formEmail}"
-                       required maxlength="254" autocomplete="off" autocapitalize="none" spellcheck="false">
-            </div>
+            
             <div class="form-group">
                 <label for="password">Password</label>
                 <div class="input-wrapper">
@@ -66,33 +68,7 @@
         </form>
     </section>
 
-    <section class="card">
-        <h1>Accounts</h1>
-        <div class="table-wrap">
-            <table class="table">
-                <thead>
-                    <tr><th>Username</th><th>Email</th><th>Role</th></tr>
-                </thead>
-                <tbody>
-                    <tr th:each="account : ${users}">
-                        <td th:text="${account.username}">user</td>
-                        <td th:text="${account.email} ?: 'Not set'">user@example.com</td>
-                        <td>
-                            <form th:if="${account.username != username}" class="inline-form"
-                                  th:action="@{/admin/users/{id}/role(id=${account.userId})}" method="post">
-                                <select class="form-control" name="role" th:aria-label="'Role for ' + ${account.username}">
-                                    <option value="USER" th:selected="${account.role.name() == 'USER'}">User</option>
-                                    <option value="ADMIN" th:selected="${account.role.name() == 'ADMIN'}">Admin</option>
-                                </select>
-                                <button type="submit" class="btn btn-ghost btn-sm">Save</button>
-                            </form>
-                            <span th:if="${account.username == username}" th:text="${account.role} + ' (you)'">ADMIN (you)</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+
 </main>
 
 <script th:src="@{/js/auth.js}" defer></script>

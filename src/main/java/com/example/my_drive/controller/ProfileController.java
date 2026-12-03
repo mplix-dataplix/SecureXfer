@@ -1,7 +1,7 @@
 package com.example.my_drive.controller;
 
 
-import com.example.my_drive.model.User;
+//import com.example.my_drive.model.User;
 import com.example.my_drive.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,7 +24,7 @@ public class ProfileController {
 
     @GetMapping("/profile")
     public String showProfile(Authentication authentication,Model model) {
-        populate(authentication,model);
+        model.addAttribute("username",authentication.getName());
         return "profile";
     }
 
@@ -34,7 +34,7 @@ public class ProfileController {
         String error=userService.changePassword(authentication.getName(),currentPassword,newPassword,confirmNewPassword);
         if(error!=null) 
         {
-            populate(authentication,model);
+            model.addAttribute("username",authentication.getName());
             model.addAttribute("error",error);
             return "profile";
         }
@@ -43,10 +43,5 @@ public class ProfileController {
         return "redirect:/login?passwordChanged";
     }
 
-    private void populate(Authentication authentication,Model model) {
-        User user=userService.findByUsername(authentication.getName());
-        model.addAttribute("username",authentication.getName());
-        model.addAttribute("email",user!=null ? user.getEmail():null);
-        model.addAttribute("role",user!=null ? user.getRole().name() : null);
-    }
+    
 }

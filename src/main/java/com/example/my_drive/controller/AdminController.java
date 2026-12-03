@@ -9,7 +9,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -37,29 +36,25 @@ public class AdminController {
         }
     }
 
-    private void populate(Authentication authentication, Model model)
-    {
-        model.addAttribute("username",authentication.getName());
-        model.addAttribute("users",userService.listUsers());
-    }
+
 
     @GetMapping("/dashboard")
     public String dashboard(Authentication authentication,Model model)
      {
-        populate(authentication,model);
+        model.addAttribute("username",authentication.getName());
         return "admin-dashboard";
     }
     
     @PostMapping("/users")
-    public String createUser(Authentication authentication,@RequestParam(defaultValue = "") String username,@RequestParam(defaultValue = "") String email,@RequestParam(defaultValue = "") String password,@RequestParam(defaultValue = "") String confirmPassword,@RequestParam(defaultValue = "") String role,Model model, RedirectAttributes redirect) {
+    public String createUser(Authentication authentication,@RequestParam(defaultValue = "") String username,@RequestParam(defaultValue = "") String password,@RequestParam(defaultValue = "") String confirmPassword,@RequestParam(defaultValue = "") String role,Model model, RedirectAttributes redirect) {
         
-        String error=userService.createAccountAsAdmin(username,email,password,confirmPassword,role);
+        String error=userService.createAccountAsAdmin(username,password,confirmPassword,role);
         if(error!=null) 
         {
-            populate(authentication,model);
+            model.addAttribute("username",authentication.getName());
             model.addAttribute("error",error);
             model.addAttribute("formUsername",username);
-            model.addAttribute("formEmail",email);
+
             model.addAttribute("formRole",role);
             return "admin-dashboard";
         }
@@ -67,19 +62,7 @@ public class AdminController {
         return "redirect:/admin/dashboard";
     }
 
-    @PostMapping("/users/{userId}/role")
-    public String changeRole(Authentication authentication,@PathVariable String userId,@RequestParam(defaultValue = "") String role,RedirectAttributes redirect) {
-        String error=userService.changeRole(authentication.getName(),userId,role);
-        if(error!=null) 
-        {
-            redirect.addFlashAttribute("error",error);
-        } 
-        else 
-        {
-            redirect.addFlashAttribute("notice","Role updated.");
-        }
-        return "redirect:/admin/dashboard";
-    }
+
 
 
     
