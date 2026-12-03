@@ -1,4 +1,4 @@
-My Drive - login, registration and profile
+My Drive - login, registration, profile and role-based access 
 
 
 
@@ -29,34 +29,63 @@ COnfigured with work factor 12
 -CSRF Protection- Uses Spring Security CSRF protection to defend against Cross-Site Request Forgery (CSRF) attacks.
 -Session- Server-side session inactivity timeout (default: 5 minutes)
 Protected responses use no-store cache-control headers.
+-Role-based access: /admin/** requires the ADMIN role and /user/** requires the USER role.
+-Admin safeguards: an admin cannot change their own role, so at least one admin always remains.
+-Public sign-up cannot set a role and always creates a USER.
 
+application.properties
+app.session.timeout-minutes is the idle timeout enforced by IdleTimeoutFilter.
+server.servlet.session.timeout=12h is for Tomcat server. It must stay well above the idle timeout so the filter always ends the session first and the "session expired" message is shown.
 
+Roles
+ADMIN:
+Create accounts, assign ADMIN or USER, list accounts,change roles	
+/admin/**
+USER:	Regular user features (file features to be added)	
+/user/**
+
+Offline use
+The app has no CDN or external resources. Pages load only /css/app.css and /js/auth.js, fonts are system fonts, and no data is fetched from other servers.
+
+Database users table:
+user_id-primary key; UUID
+username- unique;lowercase
+email-unique
+password_hash-BCrypt hash 
+role- ADMIN or USER 
+created_at-default local time
 
 Project files
 security/SecurityConfig:
 -BCrypt hashing used for storing user's pssword in database
 -Security filter chain- anonymous users can reach only login, register, static files and the error page. Everything else needs authentication.
+-/admin/** needs ADMIN, /user/** needs USER, and everything else needs authentication.
 -Form login and logout, CSP headers, redirect handling for signed out cases
 
 security/IdleTimeoutFilter- 
 -tracks the last active time of an authenticated session on every request.
 -ends the session after the idle timeout and marks the request, so the login page can show the expiry message.
 
+model/Role
+-Enum with ADMIN and USER, plus an exact-match lookup used to validate roles.
+
 model/User- 
 -model data for User object
--stores the attributes like username, email, password, userid, createdAt fields
+-stores the attributes like username, email, password, userid, createdAt, role fields
 
 dao/UserDAO:
 - It is a Data access object which is used to communicate with database through sql queries      
 -used to insert a new user into the database 
 -used to fetch the required user from the database
 -Store a new password hash
+-changing an account's role(only for the admin)
 
 service/UserService- 
 -registration rules: username, email format and password rules
 -login lookup: search up on a user using DAO and confirming if the hashed passwords match
 -findByUsername which is used by the profile page 
 -changePassword to check the current password, reject reuse and applies the password rules and saves the new hash 
+-listUsers and changeRole- admin account management, with no self role changes.
 
 controller/AuthController-
 -serves the login and register pages, and redirects signed-in users to the dashboard.authenticated user 
@@ -66,13 +95,19 @@ controller/AuthController-
 
 controller/DashboardController- 
 -Handles home redirection- from / to /dashboard
--displays dashboard of the respective user
--manages session timeoutp displaying the session expiry information
+-Sends ADMIN to /admin/dashboard and USER to /user/dashboard.
 
-controller/SessionController- 
--Checks session status and remaining time.
--Handles keep-alive requests to return the current session's remaining time 
--returns session information-sends authenticaion status and remaining session time as a JSON response 
+controller/UserController (/user)
+-gets the user dashboard with the username and the idle timeout value.
+
+controller/AdminController (/admin)
+-create-account form and the list of accounts.
+-create an account with a chosen role and change an account's role.
+-Re-checks the admin role in the database before every request.
+
+controller/ProfileController
+-shows username, email and role.
+-changes the password, ends the session on success and redirects to login with a success message.
 
 templates/login-
 provides login interface for existing users to enter their credentials and access the application
@@ -84,6 +119,12 @@ templates/dashboard-
 displays the users's dashboard after successful login. 
 Files and folder uploading interface to be done here
 
+templates/admin-dashboard:
+create-account form with role selection, and the accounts table where roles can be changed.
+
+templates/profile:
+account details and change password form
+
 templates/error:
 displays an error message when an unexpected error or an application issue occurs
 
@@ -93,50 +134,55 @@ Contains the application's styling, layouts, colours, fonts, buttons, forms
 staticjs/auth.js
 Handles client side authentication related functionality such as login and registration form interactions and their validation
 
-static/js/session.js
-Manages session timeout on client side
-alert users before sessione expiry
 
 
 Dataflow Diagram
-              USER
-                │
-                ∇
-          LOGIN / REGISTER
-                │
-                ∇
-       SPRING SECURITY CONFIG
-                │
-                ∇
-          AUTH CONTROLLER
-                │
-                ∇
-           USER SERVICE
-                │
-                ∇
-             USER DAO
-                │
-                ∇
-          MARIADB DATABASE
-                │
-                ∇
-       AUTHENTICATION RESULT
-                │
-                ∇
-            DASHBOARD
-                │
-                ∇
-          THYMELEAF VIEW
-                │
-                ∇
-              USER
+                 USER
+                  |
+                  ∇
+            LOGIN / REGISTER 
+                  |
+                  ∇
+        SPRING SECURITY CONFIG
+   (IdleTimeoutFilter, then role check)
+                  |
+        __________|___________
+        |                    |
+        ∇                    ∇
+  /admin/**  (ADMIN)    /user/**  (USER)
+  AdminController       UserController
+        |                    |
+        |____________________|
+                  ∇
+   AUTH / PROFILE / DASHBOARD CONTROLLERS
+                  |
+                  ∇
+             USER SERVICE
+                  |
+                  ∇
+               USER DAO
+                  |
+                  ∇
+        MARIADB / MYSQL DATABASE
+                  |
+                  ∇
+         AUTHENTICATION RESULT
+                  |
+                  ∇
+    ADMIN DASHBOARD / USER DASHBOARD
+                  |
+                  ∇
+            THYMELEAF VIEW
+                  |
+                  ∇
+                USER
+           
 
 
 User: Enters login or registration details.
-Spring Security: Applies authentication and security rules.
-AuthController: Receives the login or registration request.
+Spring Security: applies the idle timeout, CSRF checks and role-based access rules.
+Controllers: receive the request. Admin pages are only reachable by ADMIN, user pages only by USER.
 UserService: Applies validation and business logic.
 UserDAO: Executes SQL queries.
-MariaDB: Stores and retrieves user information.
-Dashboard: Displays information after successful login.
+Database: stores and returns user information, including roles.
 Thymeleaf: Renders the HTML page in the browser.
