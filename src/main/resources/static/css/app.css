@@ -35,6 +35,16 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
+a.brand-mark { text-decoration: none; color: inherit; }
+.card .alert { margin-top: 16px; }
+.card > form { margin-top: 20px; }
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border-subtle); }
+.table th { color: var(--text-secondary); font-weight: 600; }
+.inline-form { display: flex; align-items: center; gap: 8px; }
+.inline-form .form-control { width: auto; padding: 6px 10px; }
+
 
 
 /* ---------- auth pages ---------- */

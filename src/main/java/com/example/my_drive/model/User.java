@@ -2,19 +2,20 @@ package com.example.my_drive.model;
 
 public class User {
 
-    private String userId;
-    private String username;
-    private String email;
-    private String password; // BCrypt hash
+    private final String userId;
+    private final String username;
+    private final String email;
+    private final String password; // BCrypt hash
+    private final Role role;
 
-    public User() {
-    }
 
-    public User(String userId,String username,String email,String password) {
+
+    public User(String userId,String username,String email,String password, Role role) {
         this.userId=userId;
         this.username=username;
         this.email=email;
         this.password=password;
+        this.role=role;
     }
 
     public String getUserId() {
@@ -33,20 +34,8 @@ public class User {
         return email;
     }
 
-    public void setEmail(String email) {
-        this.email = email;
+    public Role getRole() { 
+        return role;
     }
-
-      public void setUserId(String userId) {
-        this.userId=userId;
-    }
-
-
-    public void setUsername(String username) {
-        this.username=username;
-    }
-
-    public void setPassword(String password) {
-        this.password=password;
-    }
+   
 }

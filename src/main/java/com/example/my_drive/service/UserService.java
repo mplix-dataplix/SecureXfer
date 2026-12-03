@@ -8,7 +8,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
+import com.example.my_drive.model.Role;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
@@ -32,6 +33,22 @@ public class UserService implements UserDetailsService {
 
     public String register(String username,String email,String password,String confirmPassword) 
     {
+        return createAccount(username,email,password,confirmPassword,Role.USER);
+
+    }
+
+    public String createAccountAsAdmin(String username,String email,String password,String confirmPassword,String roleName) 
+    {
+        Role role=Role.fromString(roleName);
+        if(role==null) 
+        {
+            return "Choose a valid role";
+        }
+        return createAccount(username,email,password,confirmPassword,role);
+    }
+
+    private String createAccount(String username,String email,String password,String confirmPassword,Role role)
+     {
         String name=normalize(username);
         String mail=normalize(email);
         if(!name.matches(USERNAME_REGEX)) 
@@ -55,13 +72,38 @@ public class UserService implements UserDetailsService {
         
 
         try {
-            userDAO.save(new User(UUID.randomUUID().toString(),name,mail,passwordEncoder.encode(password)));
+            userDAO.save(new User(UUID.randomUUID().toString(),name,mail,passwordEncoder.encode(password),role));
             return null;
         } 
         catch (DataIntegrityViolationException duplicate) 
         {
            return userDAO.findByEmail(mail)!=null? "That email address is already registered.": "That username is already taken.";
         }
+    }
+
+
+    public List<User> listUsers()
+    {
+        return userDAO.findAll();
+    }
+
+    public String changeRole(String adminUsername,String targetUserId,String roleName) 
+    {
+        Role role=Role.fromString(roleName);
+        if(role==null) {
+            return "Choose a valid role.";
+        }
+        User target=userDAO.findById(targetUserId);
+        if (target==null)
+        {
+            return "Account not found.";
+        }
+        if(target.getUsername().equals(normalize(adminUsername)))
+        {
+            return "You cannot change your own role.";
+        }
+        userDAO.updateRole(target.getUserId(),role);
+        return null;
     }
 
     private String validatePassword(String name,String password,String confirmPassword) 
@@ -95,7 +137,7 @@ public class UserService implements UserDetailsService {
             throw new UsernameNotFoundException("Unknown user");
         }
         return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername()).password(user.getPassword()).roles("USER").build();
+                .withUsername(user.getUsername()).password(user.getPassword()).roles(user.getRole().name()).build();
     }
 
 

@@ -47,5 +47,6 @@ public class ProfileController {
         User user=userService.findByUsername(authentication.getName());
         model.addAttribute("username",authentication.getName());
         model.addAttribute("email",user!=null ? user.getEmail():null);
+        model.addAttribute("role",user!=null ? user.getRole().name() : null);
     }
 }
