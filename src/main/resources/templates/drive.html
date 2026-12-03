@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('My Drive')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('drive')}"></th:block>
+<main class="content">
+    <div class="container">
+        <section class="card">
+            <h1>My Drive</h1>
+            <p>Your files and folders will appear here.</p>
+        </section>
+    </div>
+</main>
+</body>
+</html>

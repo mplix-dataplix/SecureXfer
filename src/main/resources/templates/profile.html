@@ -1,35 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="app-base" th:content="@{/}">
-    <meta name="csrf-header" th:content="${_csrf.headerName}">
-    <meta name="csrf-token" th:content="${_csrf.token}">
-    <title>Change Password</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+<head th:replace="~{fragments/layout :: head('Profile management')}"></head>
 <body>
-<header class="navbar">
-    <div class="navbar-inner">
-        <a class="brand-mark" th:href="@{/dashboard}" style="text-decoration:none;color:inherit">
-            <img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>My Drive</span></a>
-        <div class="nav-actions">
-            <details class="user-menu">
-    <summary class="pill" th:text="${username}">user</summary>
-    <div class="menu">
-        <a th:href="@{/profile}">Change password</a>
-            </div>
-        </details>
-            <form id="logoutForm" th:action="@{/logout}" method="post">
-                <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
-            </form>
-        </div>
-    </div>
-</header>
+<th:block th:replace="~{fragments/layout :: shell('profile')}"></th:block>
 
-<main class="container">
+<main class="content">
+    <div class="container">
    
     <section class="card">
         <h1>Change password</h1>

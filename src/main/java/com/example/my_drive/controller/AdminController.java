@@ -39,27 +39,31 @@ public class AdminController {
 
 
     @GetMapping("/dashboard")
-    public String dashboard(Authentication authentication,Model model)
+    public String dashboard()
      {
-        model.addAttribute("username",authentication.getName());
         return "admin-dashboard";
     }
+
+
+    @GetMapping("/accounts")
+    public String accounts() {
+        return "admin-accounts";
+    }
     
-    @PostMapping("/users")
+    @PostMapping("/accounts")
     public String createUser(Authentication authentication,@RequestParam(defaultValue = "") String username,@RequestParam(defaultValue = "") String password,@RequestParam(defaultValue = "") String confirmPassword,@RequestParam(defaultValue = "") String role,Model model, RedirectAttributes redirect) {
         
         String error=userService.createAccountAsAdmin(username,password,confirmPassword,role);
         if(error!=null) 
         {
-            model.addAttribute("username",authentication.getName());
             model.addAttribute("error",error);
             model.addAttribute("formUsername",username);
 
             model.addAttribute("formRole",role);
-            return "admin-dashboard";
+            return "admin-accounts";
         }
         redirect.addFlashAttribute("notice","Account created.");
-        return "redirect:/admin/dashboard";
+        return "redirect:/admin/accounts";
     }
 
 
