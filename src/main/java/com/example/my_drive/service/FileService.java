@@ -45,7 +45,7 @@ public class FileService {
     private static final DateTimeFormatter WHEN =
             DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH);
 
-    public record Download(Resource resource, String fileName) { }
+    public record Download(Resource resource, String fileName, String contentType) { }
 
     public record FolderZip(String zipName, String prefix, List<FileUpload> files) { }
 
@@ -161,7 +161,7 @@ public class FileService {
         if (file == null) throw new IOException("File not found");
         Path path = ownedPath(file, userId);
         if (!Files.isRegularFile(path)) throw new IOException("File is missing on disk");
-        return new Download(new UrlResource(path.toUri()), file.getFileName());
+                return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
     }
 
     public FolderZip prepareFolderZip(String userId, String path) throws IOException {
@@ -470,6 +470,30 @@ public class FileService {
             String candidate = stem + " (" + i + ")" + ext;
             if (used.add(candidate)) return candidate;
         }
+    }
+        /** One file, sent by the background uploader. A folder upload sends newFolderId and "Folder/sub/file.txt" names. */
+    public void uploadOne(MultipartFile file, String userId, String ip, String parentKey, String newFolderId)
+            throws IOException {
+        if (isUnnamed(file)) throw new IllegalArgumentException("Select a file.");
+        Target target = targetFor(userId, parentKey);
+
+        String folderId = target.folderId();
+        if (folderId == null && newFolderId != null && !newFolderId.isBlank()) {
+            try {
+                folderId = UUID.fromString(newFolderId).toString();
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid folder id.");
+            }
+        }
+
+        String path = safePath(file.getOriginalFilename());
+        int slash = path.lastIndexOf('/');
+        String directory = folderId == null ? "" : join(target.directory(), slash < 0 ? "" : path.substring(0, slash));
+        if (directory.length() > MAX_DIRECTORY_LENGTH) {
+            throw new IllegalArgumentException("Folder path is too long.");
+        }
+        store(new Pending(file, checkName(path.substring(slash + 1)), directory),
+                userDirectory(userId), userId, ip, folderId);
     }
 
     private static String abbreviate(String value, int max) {

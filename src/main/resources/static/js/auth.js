@@ -22,14 +22,14 @@
         name: (p, u) => u.length < 3 || !p.toLowerCase().includes(u),
     };
 
-    document.querySelectorAll('.toggle-password').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const input = btn.parentElement.querySelector('input');
-            const show = input.type === 'password';
-            input.type = show ? 'text' : 'password';
-            btn.setAttribute('aria-pressed', String(show));
-            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        });
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest('.toggle-password');
+        if (!btn) return;
+        const input = btn.parentElement.querySelector('input');
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', String(show));
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
     });
 
     document.querySelectorAll('form[data-form]').forEach(initForm);

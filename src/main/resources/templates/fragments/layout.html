@@ -6,6 +6,10 @@
     <title th:text="${title} + ' - My Drive'">My Drive</title>
     <link rel="icon" type="image/png" th:href="@{/img/logo.png}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
+        <meta name="csrf-header" th:content="${_csrf.headerName}">
+    <meta name="csrf-token" th:content="${_csrf.token}">
+    <script th:src="@{/js/auth.js}" defer></script>
+    <script th:src="@{/js/shell.js}" defer></script>
 </head>
 <body>
 <th:block th:fragment="shell(active)">
@@ -56,6 +60,18 @@
             <span>Profile management</span>
         </a>
     </nav>
+        <aside id="uploadPanel" class="upload-panel" hidden aria-live="polite" aria-label="Upload progress">
+        <div class="upload-panel-head">
+            <strong id="uploadTitle">Uploading</strong>
+            <button type="button" id="uploadClose" class="icon-action" title="Cancel upload" aria-label="Cancel upload">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <div id="uploadFile" class="upload-file"></div>
+        <progress id="uploadBar" max="100" value="0"></progress>
+        <div id="uploadInfo" class="upload-info"></div>
+        <ul id="uploadErrors" class="upload-errors"></ul>
+    </aside>
 </th:block>
 </body>
 </html>

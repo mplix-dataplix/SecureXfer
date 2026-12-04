@@ -14,8 +14,9 @@
                 <h2>Upload files</h2>
                 <p th:if="${current.isEmpty()}">Select one or more files.</p>
                 <p th:unless="${current.isEmpty()}">Files go into <strong th:text="${locationName}">main</strong>.</p>
-                <form th:with="url=${drive} + '/files'" th:action="@{${url}(_csrf=${_csrf.token})}"
-                      method="post" enctype="multipart/form-data">
+                <form data-upload th:data-upload-url="@{${drive + '/upload'}}"
+                th:with="url=${drive} + '/files'" th:action="@{${url}(_csrf=${_csrf.token})}"
+                method="post" enctype="multipart/form-data">
                     <input type="hidden" name="parentKey" th:value="${current}">
                     <div class="form-group">
                         <input class="form-control" type="file" name="files" multiple required aria-label="Choose files">
@@ -28,8 +29,9 @@
                 <h2>Upload a folder</h2>
                 <p th:if="${current.isEmpty()}">Select a folder</p>
                 <p th:unless="${current.isEmpty()}">The folder is added inside <strong th:text="${locationName}">main</strong>.</p>
-                <form th:with="url=${drive} + '/folder'" th:action="@{${url}(_csrf=${_csrf.token})}"
-                      method="post" enctype="multipart/form-data">
+                <form data-upload th:data-upload-url="@{${drive + '/upload'}}"
+                th:with="url=${drive} + '/folder'" th:action="@{${url}(_csrf=${_csrf.token})}"
+                method="post" enctype="multipart/form-data">
                     <input type="hidden" name="parentKey" th:value="${current}">
                     <div class="form-group">
                         <input class="form-control" type="file" name="files" webkitdirectory multiple required aria-label="Choose a folder">
@@ -59,12 +61,12 @@
                             <th>Size</th>
                             <th>Type</th>
                             <th>Uploaded</th>
-                            <th>IP address</th>
+                            <th class="col-ip">IP address</th>
                             <th class="col-actions">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr th:each="item : ${items}">
+                        <tr th:each="item, st : ${items}">
                             <td>
                                 <div class="file-name-cell">
                                     <svg th:if="${item.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -79,37 +81,44 @@
                             <td class="mono" th:text="${item.sizeText}">1.2 MB</td>
                             <td><span class="badge" th:text="${item.typeText}">image/png</span></td>
                             <td class="mono" th:text="${item.uploadedText}">03 Dec 2026, 10:15</td>
-                            <td class="mono" th:text="${item.ipAddress}">127.0.0.1</td>
-                            <td>
+                            <td class="mono col-ip" th:text="${item.ipAddress}">127.0.0.1</td>
+                            <td class="cell-actions">
                                 <div class="row-actions">
-                                    <a th:unless="${item.folder}" class="icon-action"
+                                    <a th:unless="${item.folder}" data-hard class="icon-action"
                                        th:href="@{|${drive}/download/${item.uploadId}|}"
                                        th:title="'Download ' + ${item.name}" th:aria-label="'Download ' + ${item.name}">
                                         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                     </a>
-                                    <a th:if="${item.folder}" class="icon-action"
+                                    <a th:if="${item.folder}" data-hard class="icon-action"
                                        th:href="@{${drive + '/download-folder'}(path=${item.path})}"
                                        th:title="'Download ' + ${item.name} + ' as zip'" th:aria-label="'Download ' + ${item.name} + ' as zip'">
-                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
                                     </a>
 
-                                    <details class="confirm">
-                                        <summary class="icon-action danger"
-                                                 th:title="'Delete ' + ${item.name}" th:aria-label="'Delete ' + ${item.name}">
-                                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                        </summary>
-                                        <form th:unless="${item.folder}" class="confirm-panel" method="post"
-                                              th:action="@{|${drive}/delete/${item.uploadId}|}">
-                                            <span>Delete this file?</span>
-                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                    <button type="button" class="icon-action danger"
+                                            th:data-dialog-open="|del-${st.index}|"
+                                            th:title="'Delete ' + ${item.name}" th:aria-label="'Delete ' + ${item.name}">
+                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                    </button>
+
+                                    <dialog class="dialog" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
+                                        <form data-soft class="dialog-body" method="post"
+                                              th:action="${item.folder} ? @{${drive + '/delete-folder'}} : @{|${drive}/delete/${item.uploadId}|}">
+                                            <input type="hidden" name="path" th:if="${item.folder}" th:value="${item.path}">
+                                            <h3 class="dialog-title" th:id="|del-${st.index}-title|"
+                                                th:text="${item.folder} ? 'Delete this folder?' : 'Delete this file?'">Delete this file?</h3>
+                                            <p class="dialog-text">
+                                                <strong class="dialog-name" th:text="${item.name}">document.pdf</strong>
+                                                <span th:if="${item.folder}" th:text="|and its ${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'} will be removed.|">and its files will be removed.</span>
+                                                <span th:unless="${item.folder}">will be removed.</span>
+                                                This can't be undone.
+                                            </p>
+                                            <div class="dialog-actions">
+                                                <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+                                                <button type="submit" class="btn btn-danger">Delete</button>
+                                            </div>
                                         </form>
-                                        <form th:if="${item.folder}" class="confirm-panel" method="post"
-                                              th:action="@{${drive + '/delete-folder'}}">
-                                            <input type="hidden" name="path" th:value="${item.path}">
-                                            <span th:text="|Delete this folder and its ${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'}?|">Delete this folder?</span>
-                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                                        </form>
-                                    </details>
+                                    </dialog>
                                 </div>
                             </td>
                         </tr>

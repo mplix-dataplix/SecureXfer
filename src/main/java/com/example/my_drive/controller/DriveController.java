@@ -11,6 +11,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -22,12 +23,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 @Controller
 @RequestMapping({"/user/drive", "/admin/drive"})
@@ -106,19 +109,18 @@ public class DriveController {
 
     /* ---------------------------------------------------------------- download */
 
-    @GetMapping("/download/{uploadId}")
+        @GetMapping("/download/{uploadId}")
     public ResponseEntity<Resource> download(Authentication authentication, @PathVariable long uploadId) {
         try {
             FileService.Download file = fileService.downloadFile(uploadId, userId(authentication));
             return ResponseEntity.ok()
-                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .contentType(mediaTypeOf(file.contentType()))
                     .header(HttpHeaders.CONTENT_DISPOSITION, attachment(file.fileName()))
                     .body(file.resource());
         } catch (IOException e) {
             return ResponseEntity.notFound().build();
         }
     }
-
     @GetMapping("/download-folder")
     public void downloadFolder(Authentication authentication, @RequestParam String path,
                                HttpServletResponse response) throws IOException {
@@ -130,9 +132,20 @@ public class DriveController {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
-        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+                response.setContentType("application/zip");
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, attachment(zip.zipName() + ".zip"));
         fileService.writeZip(zip, userId, response.getOutputStream());
+    }
+
+        private static MediaType mediaTypeOf(String type) {
+        if (type == null || type.isBlank()) return MediaType.APPLICATION_OCTET_STREAM;
+        try {
+            MediaType mediaType = MediaType.parseMediaType(type);
+            return mediaType.isWildcardType() || mediaType.isWildcardSubtype()
+                    ? MediaType.APPLICATION_OCTET_STREAM : mediaType;
+        } catch (InvalidMediaTypeException e) {
+            return MediaType.APPLICATION_OCTET_STREAM;
+        }
     }
 
     /* ------------------------------------------------------------------ delete */
@@ -185,5 +198,22 @@ public class DriveController {
             redirect.addAttribute("path", location);
         }
         return "redirect:" + (request.getServletPath().startsWith("/admin") ? "/admin" : "/user") + "/drive";
+    }
+        @PostMapping("/upload")
+    @ResponseBody
+    public ResponseEntity<Map<String, String>> uploadOne(Authentication authentication, HttpServletRequest request,
+                                                         @RequestParam("file") MultipartFile file,
+                                                         @RequestParam(defaultValue = "") String parentKey,
+                                                         @RequestParam(defaultValue = "") String newFolderId) {
+        try {
+            fileService.uploadOne(file, userId(authentication), request.getRemoteAddr(), parentKey, newFolderId);
+            return ResponseEntity.ok(Map.of("status", "ok"));
+        } catch (IllegalArgumentException e) {
+            String message = e.getMessage() == null ? "Upload failed." : e.getMessage();
+            return ResponseEntity.badRequest().body(Map.of("error", message));
+        } catch (IOException e) {
+            log.error("Upload failed", e);
+            return ResponseEntity.internalServerError().body(Map.of("error", "Upload failed. Please try again."));
+        }
     }
 }

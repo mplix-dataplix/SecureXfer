@@ -23,7 +23,7 @@ import java.time.Duration;
 @Configuration
 public class SecurityConfig {
 
-    private static final String CSP= "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+    private static final String CSP= "default-src 'none'; connect-src 'self';script-src 'self'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
     @Bean
     public PasswordEncoder passwordEncoder()
