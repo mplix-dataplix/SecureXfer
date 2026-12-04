@@ -12,6 +12,7 @@
             <li><span>Signed in as</span><strong th:text="${username}">user</strong></li>
             <li><span>Inactivity timeout</span><strong th:text="${timeoutMinutes} + ' minutes'">5 minutes</strong></li>
         </ul>
+        <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
     </section>
     </div>
 </main>

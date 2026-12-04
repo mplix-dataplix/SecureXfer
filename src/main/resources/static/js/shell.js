@@ -17,6 +17,24 @@
         if (e.target instanceof HTMLDialogElement && e.target.open) e.target.close();
     });
 
+    /* ------------------------------------------------ text size (Normal / Large / Largest) */
+    const SIZES = ['100%', '112.5%', '125%'];
+    const applySize = (i) => {
+        document.documentElement.style.fontSize = SIZES[i];
+        document.querySelectorAll('[data-text-size]').forEach((b) =>
+            b.setAttribute('aria-pressed', String(Number(b.dataset.textSize) === i)));
+    };
+    let savedSize = 0;
+    try { savedSize = Math.min(2, Math.max(0, Number(localStorage.getItem('textSize')) || 0)); } catch { /* storage blocked */ }
+    applySize(savedSize);
+    document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-text-size]');
+        if (!b) return;
+        const i = Number(b.dataset.textSize);
+        applySize(i);
+        try { localStorage.setItem('textSize', String(i)); } catch { /* storage blocked */ }
+    });
+
     const panel = document.getElementById('uploadPanel');
     if (!panel) return;
 

@@ -19,6 +19,7 @@
         <div class="topbar-left">
             <label for="nav-toggle" class="menu-btn" title="Menu">
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+                <span>Menu</span>
             </label>
             <a class="brand-mark" th:href="@{/dashboard}">
                 <img class="brand-logo" th:src="@{/img/logo.png}" alt="">
@@ -32,9 +33,18 @@
                         <details class="user-menu">
                 <summary class="icon-btn" title="Account" aria-label="Account menu">
                     <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    <span class="btn-text">Account</span>
                 </summary>
                 <div class="menu">
                     <a th:href="@{/profile}">Change password</a>
+                    <div class="menu-group" role="group" aria-label="Text size">
+                        <span>Text size</span>
+                        <div class="size-options">
+                            <button type="button" class="size-btn" data-text-size="0" aria-pressed="true">Normal</button>
+                            <button type="button" class="size-btn" data-text-size="1" aria-pressed="false">Large</button>
+                            <button type="button" class="size-btn" data-text-size="2" aria-pressed="false">Largest</button>
+                        </div>
+                    </div>
                 </div>
             </details>
         </div>
