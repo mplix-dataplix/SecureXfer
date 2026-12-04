@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Shared history')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('shared')}"></th:block>
+<main class="content" th:with="shared=${navBase} + '/shared'">
+    <div class="container">
+        <h1 class="page-title">Shared history</h1>
+        <div th:if="${notice}" class="alert alert-success" role="status" th:text="${notice}">Done</div>
+        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
+
+        <div class="share-grid">
+            <section class="card">
+                <div class="card-title"><span class="card-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></span><h2>Upload history</h2></div>
+                <p>Files and folders you have sent to other people.</p>
+                <ul class="share-list">
+                    <li class="share-item" th:each="share : ${sent}">
+                        <div class="share-info">
+                            <span class="share-file">
+                                <svg th:if="${share.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                <span th:text="${share.fileName}">report.pdf</span>
+                            </span>
+                            <span class="share-meta">
+                                <span class="share-user"><span class="share-label">To</span> <strong th:text="${share.username}">bob</strong></span>
+                                <span th:text="${share.sharedText}">04 Dec 2026, 11:37</span>
+                                <span th:text="${share.sizeText}">1.2 MB</span>
+                            </span>
+                        </div>
+                        <div class="row-actions">
+                            <a data-hard class="icon-action"
+                               th:href="${share.folder} ? @{|${shared}/download-folder/${share.shareId}|} : @{|${shared}/download/${share.shareId}|}"
+                               th:title="${share.folder} ? 'Download ' + ${share.fileName} + ' as zip' : 'Download ' + ${share.fileName}"
+                               th:aria-label="'Download ' + ${share.fileName}">
+                                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            </a>
+                            <form data-soft method="post" th:action="@{|${shared}/unshare/${share.shareId}|}">
+                                <button type="submit" class="icon-action danger"
+                                        th:title="'Stop sharing ' + ${share.fileName}" th:aria-label="'Stop sharing ' + ${share.fileName}">
+                                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                                </button>
+                            </form>
+                        </div>
+                    </li>
+                    <li class="share-empty" th:if="${#lists.isEmpty(sent)}">You haven't shared anything yet.</li>
+                </ul>
+            </section>
+
+            <section class="card">
+                <div class="card-title"><span class="card-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span><h2>Shared with me</h2></div>
+                <p>Files and folders other people have sent to you.</p>
+                <ul class="share-list">
+                    <li class="share-item" th:each="share : ${received}">
+                        <div class="share-info">
+                            <span class="share-file">
+                                <svg th:if="${share.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                <span th:text="${share.fileName}">notes.docx</span>
+                            </span>
+                            <span class="share-meta">
+                                <span class="share-user"><span class="share-label">From</span> <strong th:text="${share.username}">alice</strong></span>
+                                <span th:text="${share.sharedText}">04 Dec 2026, 11:37</span>
+                                <span th:text="${share.sizeText}">340 KB</span>
+                            </span>
+                        </div>
+                        <div class="row-actions">
+                            <a data-hard class="icon-action"
+                               th:href="${share.folder} ? @{|${shared}/download-folder/${share.shareId}|} : @{|${shared}/download/${share.shareId}|}"
+                               th:title="${share.folder} ? 'Download ' + ${share.fileName} + ' as zip' : 'Download ' + ${share.fileName}"
+                               th:aria-label="'Download ' + ${share.fileName}">
+                                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            </a>
+                        </div>
+                    </li>
+                    <li class="share-empty" th:if="${#lists.isEmpty(received)}">Nothing has been shared with you yet.</li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

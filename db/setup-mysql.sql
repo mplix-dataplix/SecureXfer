@@ -35,3 +35,23 @@ CREATE TABLE IF NOT EXISTS files (
     INDEX idx_files_user (user_id, upload_time),
     INDEX idx_files_folder (user_id, folder_id)
 );
+
+USE my_drive;
+CREATE TABLE IF NOT EXISTS shares (
+    share_id     BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_id     VARCHAR(36)  NOT NULL,
+    recipient_id VARCHAR(36)  NOT NULL,
+    kind         VARCHAR(6)   NOT NULL,
+    upload_id    BIGINT       NULL,
+    folder_key   VARCHAR(540) NULL,
+    item_name    VARCHAR(255) NOT NULL,
+    shared_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_shares_kind CHECK (kind IN ('FILE', 'FOLDER')),
+    CONSTRAINT fk_shares_owner     FOREIGN KEY (owner_id)     REFERENCES users (user_id)   ON DELETE CASCADE,
+    CONSTRAINT fk_shares_recipient FOREIGN KEY (recipient_id) REFERENCES users (user_id)   ON DELETE CASCADE,
+    CONSTRAINT fk_shares_file      FOREIGN KEY (upload_id)    REFERENCES files (upload_id) ON DELETE CASCADE,
+    CONSTRAINT uq_shares_file   UNIQUE (upload_id, recipient_id),
+    CONSTRAINT uq_shares_folder UNIQUE (owner_id, recipient_id, folder_key),
+    INDEX idx_shares_recipient (recipient_id, shared_at),
+    INDEX idx_shares_owner (owner_id, shared_at)
+);

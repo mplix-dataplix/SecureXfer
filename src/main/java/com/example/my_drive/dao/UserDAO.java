@@ -1,6 +1,8 @@
 package com.example.my_drive.dao;
 import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
+import com.example.my_drive.model.UserOption;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -29,6 +31,18 @@ public class UserDAO {
         return users.isEmpty() ? null:users.get(0);
     }
 
+        public List<UserOption> findOptions(String excludeUserId) {
+        return jdbcTemplate.query(
+                "select user_id, username from users where user_id <> ? order by username",
+                (rs, rowNum) -> new UserOption(rs.getString("user_id"), rs.getString("username")),
+                excludeUserId);
+    }
+
+    public boolean exists(String userId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "select count(*) from users where user_id = ?", Integer.class, userId);
+        return count != null && count > 0;
+    }
 
 
 

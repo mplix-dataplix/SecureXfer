@@ -2,6 +2,8 @@ package com.example.my_drive.service;
 
 import com.example.my_drive.dao.UserDAO;
 import com.example.my_drive.model.User;
+import com.example.my_drive.model.UserOption;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Service;
 import com.example.my_drive.model.Role;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -117,6 +120,14 @@ public class UserService implements UserDetailsService {
     public User findByUsername(String username)
     {
         return userDAO.findByUsername(normalize(username));
+    }
+
+        public List<UserOption> otherUsers(String userId) {
+        return userDAO.findOptions(userId);
+    }
+
+    public boolean exists(String userId) {
+        return userDAO.exists(userId);
     }
 
     public String changePassword(String username,String currentPassword,String newPassword,String confirmNewPassword) {

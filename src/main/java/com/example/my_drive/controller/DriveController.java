@@ -1,8 +1,10 @@
 package com.example.my_drive.controller;
 
+import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.User;
 import com.example.my_drive.service.FileService;
+import com.example.my_drive.service.ShareService;
 import com.example.my_drive.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -40,10 +42,12 @@ public class DriveController {
 
     private final FileService fileService;
     private final UserService userService;
+    private final ShareService shareService;
 
-    public DriveController(FileService fileService, UserService userService) {
+    public DriveController(FileService fileService, UserService userService, ShareService shareService) {
         this.fileService = fileService;
         this.userService = userService;
+        this.shareService = shareService;
     }
 
     /* ------------------------------------------------------------------ browse */
@@ -71,8 +75,47 @@ public class DriveController {
         return "drive";
     }
 
-    /* ------------------------------------------------------------------ upload */
+        @GetMapping("/share")
+    public String sharePage(Authentication authentication, HttpServletRequest request,
+                            @RequestParam(required = false) Long file,
+                            @RequestParam(required = false) String folder,
+                            @RequestParam(defaultValue = "") String path,
+                            Model model, RedirectAttributes redirect) {
+        String userId = userId(authentication);
+        DriveItem target = shareService.describeTarget(userId, file, folder);
+        if (target == null) {
+            redirect.addFlashAttribute("error", "Nothing to share there.");
+            return backTo(request, redirect, path);
+        }
+        model.addAttribute("target", target);
+        model.addAttribute("recipients", userService.otherUsers(userId));
+        model.addAttribute("back", path);
+        return "share";
+    }
 
+    @PostMapping("/share")
+    public String share(Authentication authentication, HttpServletRequest request,
+                        @RequestParam(required = false) Long file,
+                        @RequestParam(required = false) String folder,
+                        @RequestParam(defaultValue = "") String recipientId,
+                        @RequestParam(defaultValue = "") String path,
+                        RedirectAttributes redirect) {
+        String error = shareService.share(userId(authentication), file, folder, recipientId);
+        if (error == null) {
+            redirect.addFlashAttribute("notice", "Shared successfully. You can see it under Shared history.");
+            return backTo(request, redirect, path);
+        }
+        redirect.addFlashAttribute("error", error);
+        if (file != null) {
+            redirect.addAttribute("file", file);
+        } else if (folder != null) {
+            redirect.addAttribute("folder", folder);
+        }
+        if (!path.isBlank()) {
+            redirect.addAttribute("path", path);
+        }
+        return "redirect:" + (request.getServletPath().startsWith("/admin") ? "/admin" : "/user") + "/drive/share";
+    }
     @PostMapping("/files")
     public String uploadFiles(Authentication authentication, HttpServletRequest request,
                               @RequestParam(name = "files", required = false) List<MultipartFile> files,
@@ -137,7 +180,7 @@ public class DriveController {
         fileService.writeZip(zip, userId, response.getOutputStream());
     }
 
-        private static MediaType mediaTypeOf(String type) {
+         static MediaType mediaTypeOf(String type) {
         if (type == null || type.isBlank()) return MediaType.APPLICATION_OCTET_STREAM;
         try {
             MediaType mediaType = MediaType.parseMediaType(type);
@@ -165,9 +208,11 @@ public class DriveController {
     @PostMapping("/delete-folder")
     public String deleteFolder(Authentication authentication, HttpServletRequest request,
                                @RequestParam String path, RedirectAttributes redirect) {
-        try {
-            int removed = fileService.deleteFolder(userId(authentication), path);
+                try {
+            String userId = userId(authentication);
+            int removed = fileService.deleteFolder(userId, path);
             if (removed > 0) {
+                shareService.removeFolderShares(userId, path);
                 redirect.addFlashAttribute("notice",
                         "Folder deleted (" + removed + (removed == 1 ? " file" : " files") + " removed).");
             } else {
@@ -189,7 +234,7 @@ public class DriveController {
         return user.getUserId();
     }
 
-    private static String attachment(String fileName) {
+    static String attachment(String fileName) {
         return ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString();
     }
 

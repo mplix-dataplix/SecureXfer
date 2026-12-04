@@ -501,11 +501,22 @@ public class FileService {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
-    private static String whenText(LocalDateTime time) {
+    public static String whenText(LocalDateTime time) {
         return time == null ? "-" : WHEN.format(time);
     }
+     
+    public Download downloadSharedFile(FileUpload file) throws IOException {
+        Path path = ownedPath(file, file.getUserId());
+        if (!Files.isRegularFile(path)) throw new IOException("File is missing on disk");
+        return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
+    }
 
-    private static String humanSize(long bytes) {
+        public String normalizeKey(String path) {
+        Location loc = parse(path);
+        return loc == null ? "" : keyOf(loc.folderId(), loc.sub());
+    }
+
+    public static String humanSize(long bytes) {
         if (bytes < 1024) return bytes + " B";
         String[] units = {"KB", "MB", "GB", "TB"};
         double value = bytes;

@@ -52,6 +52,14 @@ public class FileDAO {
         private static final String COLUMNS = "upload_id, user_id, folder_id, file_name, stored_file_name, "
             + "file_path, relative_path, file_size, file_type, ip_address, upload_time";
 
+        public FileUpload findSharedFile(long shareId, String userId) {
+        List<FileUpload> files = jdbcTemplate.query(
+                "select " + COLUMNS + " from files where upload_id = "
+                        + "(select upload_id from shares where share_id = ? and (owner_id = ? or recipient_id = ?))",
+                MAPPER, shareId, userId, userId);
+        return files.isEmpty() ? null : files.get(0);
+    }
+    
     public List<FileUpload> findByFolderIdAndUserId(String folderId, String userId) {
         return jdbcTemplate.query(
                 "select " + COLUMNS + " from files where folder_id = ? and user_id = ? "

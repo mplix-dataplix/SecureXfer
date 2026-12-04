@@ -85,24 +85,25 @@
                             <td class="mono col-ip" th:text="${item.ipAddress}">127.0.0.1</td>
                             <td class="cell-actions">
                                 <div class="row-actions">
-                                    <a th:unless="${item.folder}" data-hard class="btn btn-secondary btn-sm"
+                                    <a th:unless="${item.folder}" data-hard class="icon-action"
                                        th:href="@{|${drive}/download/${item.uploadId}|}"
                                        th:title="'Download ' + ${item.name}" th:aria-label="'Download ' + ${item.name}">
                                         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                                        <span>Download</span>
                                     </a>
-                                    <a th:if="${item.folder}" data-hard class="btn btn-secondary btn-sm"
+                                    <a th:if="${item.folder}" data-hard class="icon-action"
                                        th:href="@{${drive + '/download-folder'}(path=${item.path})}"
                                        th:title="'Download ' + ${item.name} + ' as zip'" th:aria-label="'Download ' + ${item.name} + ' as zip'">
                                         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
-                                        <span>Download zip</span>
                                     </a>
-
-                                    <button type="button" class="btn btn-danger-outline btn-sm"
+                                      <a class="icon-action"
+                                       th:href="${item.folder} ? @{${drive + '/share'}(folder=${item.path}, path=${current})} : @{${drive + '/share'}(file=${item.uploadId}, path=${current})}"
+                                       th:title="'Share ' + ${item.name}" th:aria-label="'Share ' + ${item.name}">
+                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                                    </a>
+                                    <button type="button" class="icon-action danger"
                                             th:data-dialog-open="|del-${st.index}|"
                                             th:title="'Delete ' + ${item.name}" th:aria-label="'Delete ' + ${item.name}">
                                         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                                        <span>Delete</span>
                                     </button>
 
                                     <dialog class="dialog" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
@@ -120,6 +121,27 @@
                                             <div class="dialog-actions">
                                                 <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
                                                 <button type="submit" class="btn btn-danger">Delete</button>
+                                            </div>
+                                        </form>
+                                    </dialog>
+                                                                        <dialog th:unless="${item.folder}" class="dialog dialog-share"
+                                            th:id="|share-${st.index}|" th:aria-labelledby="|share-${st.index}-title|">
+                                        <form data-soft class="dialog-body" method="post" th:action="@{${drive + '/share'}}">
+                                            <input type="hidden" name="uploadId" th:value="${item.uploadId}">
+                                            <input type="hidden" name="path" th:value="${current}">
+                                            <h3 class="dialog-title" th:id="|share-${st.index}-title|">Share this file</h3>
+                                            <p class="dialog-text">
+                                                <strong class="dialog-name" th:text="${item.name}">report.pdf</strong>
+                                                will appear in the other person's Shared history.
+                                            </p>
+                                            <div class="form-group">
+                                                <label th:for="|share-user-${st.index}|">Their username</label>
+                                                <input class="form-control" type="text" name="username" required maxlength="30"
+                                                       th:id="|share-user-${st.index}|" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
+                                            </div>
+                                            <div class="dialog-actions">
+                                                <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+                                                <button type="submit" class="btn btn-primary">Share</button>
                                             </div>
                                         </form>
                                     </dialog>

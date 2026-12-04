@@ -190,19 +190,22 @@ a.brand-mark { text-decoration: none; color: inherit; }
 }
 .form-control:focus { outline: 3px solid var(--primary-line); outline-offset: 0; border-color: var(--primary); }
 .form-control[aria-invalid="true"] { border-color: var(--danger); }
-.input-wrapper .form-control { padding-right: 4.75rem; }
+.input-wrapper .form-control { padding-right: 3.2rem; }
 @media (max-width: 600px) { .form-control { font-size: 16px; } }   /* stops iOS from zooming into fields */
 
-/* "Show / Hide" as a word, not just an eye icon */
+/* Eye icon; a diagonal slash appears while the password is visible */
 .toggle-password {
-    position: absolute; right: .3rem; min-height: 2.3rem; padding: 0 .65rem;
-    background: none; border: 0; border-radius: 6px; color: var(--primary);
-    font: inherit; font-size: .9rem; font-weight: 600; text-decoration: underline; cursor: pointer;
+    position: absolute; right: .3rem; width: 2.4rem; height: 2.4rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: none; border: 0; border-radius: 6px; color: var(--ink-2); cursor: pointer;
 }
-.toggle-password svg { display: none; }
-.toggle-password::after { content: "Show"; }
-.toggle-password[aria-pressed="true"]::after { content: "Hide"; }
-.toggle-password:hover { background: var(--primary-tint); }
+.toggle-password svg { width: 1.25rem; height: 1.25rem; }
+.toggle-password[aria-pressed="true"] { color: var(--primary); }
+.toggle-password[aria-pressed="true"]::after {
+    content: ""; position: absolute; width: 1.5rem; height: 2px; border-radius: 1px;
+    background: currentColor; transform: rotate(-45deg);
+}
+.toggle-password:hover { background: var(--primary-tint); color: var(--primary); }
 
 .field-error { color: var(--danger); font-size: .9rem; font-weight: 600; margin-top: .35rem; }
 .field-error:empty { display: none; }
@@ -259,7 +262,22 @@ input[type="file"]::file-selector-button {
 .alert-warn    { background: var(--warn-bg);    border-color: var(--warn);    color: var(--warn-text); }
 .alert-warn::before { content: "Please note:"; }
 
-/* ---------- upload progress panel ---------- */
+
+.share-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.25rem; align-items: start; }
+.share-grid .card + .card { margin-top: 0; }
+.share-list { list-style: none; margin-top: .5rem; }
+.share-item { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .85rem 0; border-bottom: 1px solid var(--line); }
+.share-item:last-child { border-bottom: none; }
+.share-item .row-actions { flex: none; }
+.share-item form { display: inline-flex; }
+.share-info { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.share-file { font-weight: 600; overflow-wrap: anywhere; }
+.share-meta { display: flex; flex-wrap: wrap; gap: .1rem .9rem; font-size: .9rem; color: var(--ink-2); }
+.share-label { color: var(--ink-2); }
+.share-user strong { color: var(--ink); overflow-wrap: anywhere; }
+.share-empty { padding: 1.2rem 0; color: var(--ink-2); }
+
+
 .upload-panel {
     position: fixed; left: 1rem; bottom: 1rem; z-index: 70; width: min(22rem, calc(100vw - 2rem));
     padding: .9rem 1.1rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
@@ -277,6 +295,10 @@ input[type="file"]::file-selector-button {
     border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none;
 }
 .icon-action:hover { background: var(--primary-tint); }
+.row-actions .icon-action { border-color: var(--primary); color: var(--primary); }
+.row-actions .icon-action.danger { border-color: var(--danger); color: var(--danger); }
+.row-actions .icon-action.danger:hover { background: var(--danger-bg); }
+.icon-action .ico { width: 1.3rem; height: 1.3rem; }
 
 /* ---------- drive: uploads, breadcrumb, file list ---------- */
 .upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
@@ -309,10 +331,9 @@ input[type="file"]::file-selector-button {
     padding: .05rem .65rem; border: 1px solid var(--line-strong); border-radius: 999px;
     background: var(--surface); color: var(--ink-2); font-size: .8rem; font-weight: 500; white-space: nowrap;
 }
-.row-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: nowrap; gap: .5rem; }
+.row-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: nowrap; gap: .6rem; }
 
-/* Big monitors use the room; smaller windows hide the least useful columns. */
-@media (max-width: 1399.98px) { .table .col-ip { display: none; } }
+
 @media (max-width: 1599.98px) { .table .col-type { display: none; } }
 
 /* Tablet and phone (and small laptop windows): each file becomes a roomy card, nothing scrolls sideways. */
@@ -323,7 +344,7 @@ input[type="file"]::file-selector-button {
     .table tbody { display: block; }
     .table tbody tr {
         display: grid; grid-template-columns: auto minmax(0, 1fr);
-        grid-template-areas: "name name" "size type" "date date" "actions actions";
+        grid-template-areas: "name name" "size type" "date date" "ip ip" "actions actions";
         align-items: center; gap: .4rem 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line);
     }
     .table tbody tr:hover { background: transparent; }
@@ -334,30 +355,75 @@ input[type="file"]::file-selector-button {
     .table td:nth-child(2) { grid-area: size; }
     .table td.col-type { display: block; grid-area: type; justify-self: start; }
     .table td:nth-child(4) { grid-area: date; }
+        .table td.col-ip { grid-area: ip; }
+    .table td.col-ip::before { content: "IP address: "; color: var(--ink-2); }
+    .table td.col-ip { white-space: normal; overflow-wrap: anywhere; max-width: 12rem; }
+
+.share-card { max-width: 34rem; }
+.form-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.25rem; }
+.share-file { display: flex; align-items: flex-start; gap: .5rem; }
+.share-file .ico { color: var(--ink-2); margin-top: .15rem; }
     .table td.cell-actions { grid-area: actions; width: auto; margin-top: .4rem; white-space: normal; }
     .table td.table-empty { grid-area: 1 / 1 / 2 / -1; padding: 1.5rem 0; }
     .row-actions { justify-content: flex-start; flex-wrap: wrap; }
     .name-text { overflow-wrap: anywhere; }
 }
-@media (max-width: 420px) {
-    .row-actions .btn { flex: 1 1 auto; }   /* wide, easy buttons on small phones */
-}
 
 /* ---------- confirm dialog ---------- */
 .dialog {
-    margin: auto; padding: 0; width: min(24rem, calc(100vw - 2rem));
-    border: 1px solid var(--line-strong); border-top: 4px solid var(--danger); border-radius: var(--radius-lg);
-    background: var(--surface); color: var(--ink);
+    margin: auto;
+    padding: 0;
+    width: min(32rem, calc(100vw - 2rem));
+    max-width: 32rem;
+    border: 1px solid var(--line-strong);
+    border-top: 4px solid var(--danger);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--ink);
 }
-.dialog::backdrop { background: rgba(28, 31, 42, .6); }
-.dialog-body { padding: 1.4rem; }
-.dialog-title { font-size: 1.2rem; line-height: 1.3; margin-bottom: .5rem; }
-.dialog-text { color: var(--ink-2); font-size: .95rem; }
-.dialog-name { color: var(--ink); overflow-wrap: anywhere; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.4rem; }
+
+.dialog::backdrop {
+    background: rgba(28, 31, 42, .6);
+}
+
+.dialog-body {
+    padding: 1.5rem;
+    min-width: 0;
+}
+
+.dialog-title {
+    font-size: 1.2rem;
+    line-height: 1.3;
+    margin-bottom: .5rem;
+}
+
+.dialog-text {
+    color: var(--ink-2);
+    font-size: .95rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
+.dialog-name {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: .6rem;
+    margin-top: 1.4rem;
+}
+
 @media (max-width: 480px) {
-    .dialog-actions { flex-direction: column-reverse; }
-    .dialog-actions .btn { width: 100%; }
+    .dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .dialog-actions .btn {
+        width: 100%;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {

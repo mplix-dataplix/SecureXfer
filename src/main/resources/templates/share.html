@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Share')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('drive')}"></th:block>
+<main class="content" th:with="drive=${navBase} + '/drive'">
+    <div class="container">
+        <h1 class="page-title">Share</h1>
+        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
+
+        <section class="card share-card">
+            <div class="card-title">
+                <span class="card-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
+                <h2 th:text="${target.folder} ? 'Share this folder' : 'Share this file'">Share this file</h2>
+            </div>
+            <p><strong class="dialog-name" th:text="${target.name}">report.pdf</strong></p>
+            <p th:if="${target.folder}">The person you choose can download everything in this folder as a zip.</p>
+            <p th:unless="${target.folder}">The person you choose can download this file.</p>
+
+            <form data-soft th:action="@{${drive + '/share'}}" method="post">
+                <input type="hidden" name="file" th:unless="${target.folder}" th:value="${target.uploadId}">
+                <input type="hidden" name="folder" th:if="${target.folder}" th:value="${target.path}">
+                <input type="hidden" name="path" th:value="${back}">
+
+                <div class="form-group">
+                    <label for="recipientId">Send to</label>
+                    <select id="recipientId" name="recipientId" class="form-control" required>
+                        <option value="" selected disabled>Choose a person</option>
+                        <option th:each="person : ${recipients}" th:value="${person.id}" th:text="${person.username}">alice</option>
+                    </select>
+                </div>
+                <p class="share-empty" th:if="${#lists.isEmpty(recipients)}">There are no other accounts to share with yet.</p>
+
+                <div class="form-actions">
+                    <a class="btn btn-ghost"
+                       th:href="${back.isEmpty()} ? @{${drive}} : @{${drive}(path=${back})}">Cancel</a>
+                    <button type="submit" class="btn btn-primary" th:disabled="${#lists.isEmpty(recipients)}">Share</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>
