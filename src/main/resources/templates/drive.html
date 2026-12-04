@@ -3,11 +3,123 @@
 <head th:replace="~{fragments/layout :: head('My Drive')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('drive')}"></th:block>
-<main class="content">
+<main class="content" th:with="drive=${navBase} + '/drive'">
     <div class="container">
+        <div th:if="${notice}" class="alert alert-success" role="status" th:text="${notice}">Done</div>
+        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
+        <div th:if="${param.uploadError}" class="alert alert-error" role="alert">The upload was too large or had too many files. Try fewer or smaller files.</div>
+
+        <div class="upload-grid">
+            <section class="card">
+                <h2>Upload files</h2>
+                <p th:if="${current.isEmpty()}">Select one or more files.</p>
+                <p th:unless="${current.isEmpty()}">Files go into <strong th:text="${locationName}">main</strong>.</p>
+                <form th:with="url=${drive} + '/files'" th:action="@{${url}(_csrf=${_csrf.token})}"
+                      method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="parentKey" th:value="${current}">
+                    <div class="form-group">
+                        <input class="form-control" type="file" name="files" multiple required aria-label="Choose files">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Upload files</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <h2>Upload a folder</h2>
+                <p th:if="${current.isEmpty()}">Select a folder</p>
+                <p th:unless="${current.isEmpty()}">The folder is added inside <strong th:text="${locationName}">main</strong>.</p>
+                <form th:with="url=${drive} + '/folder'" th:action="@{${url}(_csrf=${_csrf.token})}"
+                      method="post" enctype="multipart/form-data">
+                    <input type="hidden" name="parentKey" th:value="${current}">
+                    <div class="form-group">
+                        <input class="form-control" type="file" name="files" webkitdirectory multiple required aria-label="Choose a folder">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Upload folder</button>
+                </form>
+            </section>
+        </div>
+
         <section class="card">
-            <h1>My Drive</h1>
-            <p>Your files and folders will appear here.</p>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+                <ol>
+                    <li th:each="crumb, st : ${crumbs}">
+                        <a th:unless="${st.last}"
+                           th:href="${crumb.path.isEmpty()} ? @{${drive}} : @{${drive}(path=${crumb.path})}"
+                           th:text="${crumb.name}">My files</a>
+                        <span th:if="${st.last}" aria-current="page" th:text="${crumb.name}">main</span>
+                    </li>
+                </ol>
+            </nav>
+
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Size</th>
+                            <th>Type</th>
+                            <th>Uploaded</th>
+                            <th>IP address</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="item : ${items}">
+                            <td>
+                                <div class="file-name-cell">
+                                    <svg th:if="${item.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                    <svg th:unless="${item.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+                                    <a th:if="${item.folder}" class="name-link name-text"
+                                       th:href="@{${drive}(path=${item.path})}" th:text="${item.name}">main</a>
+                                    <span th:unless="${item.folder}" class="name-text" th:text="${item.name}">document.pdf</span>
+                                    <span th:if="${item.folder}" class="badge"
+                                          th:text="|${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'}|">3 files</span>
+                                </div>
+                            </td>
+                            <td class="mono" th:text="${item.sizeText}">1.2 MB</td>
+                            <td><span class="badge" th:text="${item.typeText}">image/png</span></td>
+                            <td class="mono" th:text="${item.uploadedText}">03 Dec 2026, 10:15</td>
+                            <td class="mono" th:text="${item.ipAddress}">127.0.0.1</td>
+                            <td>
+                                <div class="row-actions">
+                                    <a th:unless="${item.folder}" class="icon-action"
+                                       th:href="@{|${drive}/download/${item.uploadId}|}"
+                                       th:title="'Download ' + ${item.name}" th:aria-label="'Download ' + ${item.name}">
+                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    </a>
+                                    <a th:if="${item.folder}" class="icon-action"
+                                       th:href="@{${drive + '/download-folder'}(path=${item.path})}"
+                                       th:title="'Download ' + ${item.name} + ' as zip'" th:aria-label="'Download ' + ${item.name} + ' as zip'">
+                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    </a>
+
+                                    <details class="confirm">
+                                        <summary class="icon-action danger"
+                                                 th:title="'Delete ' + ${item.name}" th:aria-label="'Delete ' + ${item.name}">
+                                            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                        </summary>
+                                        <form th:unless="${item.folder}" class="confirm-panel" method="post"
+                                              th:action="@{|${drive}/delete/${item.uploadId}|}">
+                                            <span>Delete this file?</span>
+                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                        </form>
+                                        <form th:if="${item.folder}" class="confirm-panel" method="post"
+                                              th:action="@{${drive + '/delete-folder'}}">
+                                            <input type="hidden" name="path" th:value="${item.path}">
+                                            <span th:text="|Delete this folder and its ${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'}?|">Delete this folder?</span>
+                                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                                        </form>
+                                    </details>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(items)}">
+                            <td colspan="6" class="table-empty"
+                                th:text="${current.isEmpty()} ? 'No files uploaded yet.' : 'This folder is empty.'">No files uploaded yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
     </div>
 </main>

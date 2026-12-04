@@ -1,13 +1,189 @@
 package com.example.my_drive.controller;
 
+import com.example.my_drive.model.DriveView;
+import com.example.my_drive.model.User;
+import com.example.my_drive.service.FileService;
+import com.example.my_drive.service.UserService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 @Controller
+@RequestMapping({"/user/drive", "/admin/drive"})
 public class DriveController {
 
-    @GetMapping({"/user/drive", "/admin/drive"})
-    public String drive() {
+    private static final Logger log = LoggerFactory.getLogger(DriveController.class);
+
+    private final FileService fileService;
+    private final UserService userService;
+
+    public DriveController(FileService fileService, UserService userService) {
+        this.fileService = fileService;
+        this.userService = userService;
+    }
+
+    /* ------------------------------------------------------------------ browse */
+
+    @GetMapping
+    public String drive(Authentication authentication, HttpServletRequest request,
+                        @RequestParam(defaultValue = "") String path,
+                        Model model, RedirectAttributes redirect) {
+        String userId = userId(authentication);
+        String shown;
+        try {
+            shown = fileService.nearestExistingPath(userId, path);
+        } catch (IllegalArgumentException e) {
+            shown = "";
+        }
+        if (!shown.equals(path)) {
+            return backTo(request, redirect, shown);   // missing or tampered path: go somewhere valid
+        }
+
+        DriveView view = fileService.getView(userId, shown);
+        model.addAttribute("items", view.getItems());
+        model.addAttribute("crumbs", view.getCrumbs());
+        model.addAttribute("locationName", view.getLocationName());
+        model.addAttribute("current", shown);
         return "drive";
+    }
+
+    /* ------------------------------------------------------------------ upload */
+
+    @PostMapping("/files")
+    public String uploadFiles(Authentication authentication, HttpServletRequest request,
+                              @RequestParam(name = "files", required = false) List<MultipartFile> files,
+                              @RequestParam(defaultValue = "") String parentKey,
+                              RedirectAttributes redirect) {
+        try {
+            int count = fileService.uploadFiles(files, userId(authentication), request.getRemoteAddr(), parentKey);
+            redirect.addFlashAttribute("notice", count + (count == 1 ? " file uploaded." : " files uploaded."));
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        } catch (IOException e) {
+            log.error("File upload failed", e);
+            redirect.addFlashAttribute("error", "Upload failed. Please try again.");
+        }
+        return backTo(request, redirect, parentKey);
+    }
+
+    @PostMapping("/folder")
+    public String uploadFolder(Authentication authentication, HttpServletRequest request,
+                               @RequestParam(name = "files", required = false) List<MultipartFile> files,
+                               @RequestParam(defaultValue = "") String parentKey,
+                               RedirectAttributes redirect) {
+        try {
+            int count = fileService.uploadFolder(files, userId(authentication), request.getRemoteAddr(), parentKey);
+            redirect.addFlashAttribute("notice", "Folder uploaded (" + count + (count == 1 ? " file)." : " files)."));
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        } catch (IOException e) {
+            log.error("Folder upload failed", e);
+            redirect.addFlashAttribute("error", "Upload failed. Please try again.");
+        }
+        return backTo(request, redirect, parentKey);
+    }
+
+    /* ---------------------------------------------------------------- download */
+
+    @GetMapping("/download/{uploadId}")
+    public ResponseEntity<Resource> download(Authentication authentication, @PathVariable long uploadId) {
+        try {
+            FileService.Download file = fileService.downloadFile(uploadId, userId(authentication));
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, attachment(file.fileName()))
+                    .body(file.resource());
+        } catch (IOException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @GetMapping("/download-folder")
+    public void downloadFolder(Authentication authentication, @RequestParam String path,
+                               HttpServletResponse response) throws IOException {
+        String userId = userId(authentication);
+        FileService.FolderZip zip;
+        try {
+            zip = fileService.prepareFolderZip(userId, path);
+        } catch (IllegalArgumentException | IOException e) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        response.setContentType(MediaType.APPLICATION_OCTET_STREAM_VALUE);
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, attachment(zip.zipName() + ".zip"));
+        fileService.writeZip(zip, userId, response.getOutputStream());
+    }
+
+    /* ------------------------------------------------------------------ delete */
+
+    @PostMapping("/delete/{uploadId}")
+    public String deleteFile(Authentication authentication, HttpServletRequest request,
+                             @PathVariable long uploadId, RedirectAttributes redirect) {
+        String location = fileService.deleteFile(uploadId, userId(authentication));
+        if (location == null) {
+            redirect.addFlashAttribute("error", "File not found.");
+            return backTo(request, redirect, "");
+        }
+        redirect.addFlashAttribute("notice", "File deleted.");
+        return backTo(request, redirect, location);
+    }
+
+    @PostMapping("/delete-folder")
+    public String deleteFolder(Authentication authentication, HttpServletRequest request,
+                               @RequestParam String path, RedirectAttributes redirect) {
+        try {
+            int removed = fileService.deleteFolder(userId(authentication), path);
+            if (removed > 0) {
+                redirect.addFlashAttribute("notice",
+                        "Folder deleted (" + removed + (removed == 1 ? " file" : " files") + " removed).");
+            } else {
+                redirect.addFlashAttribute("error", "Folder not found.");
+            }
+        } catch (IllegalArgumentException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return backTo(request, redirect, FileService.parentOf(path));
+    }
+
+    /* ----------------------------------------------------------------- helpers */
+
+    private String userId(Authentication authentication) {
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) {
+            throw new AccessDeniedException("Unknown account");
+        }
+        return user.getUserId();
+    }
+
+    private static String attachment(String fileName) {
+        return ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString();
+    }
+
+    private static String backTo(HttpServletRequest request, RedirectAttributes redirect, String location) {
+        if (location != null && !location.isBlank()) {
+            redirect.addAttribute("path", location);
+        }
+        return "redirect:" + (request.getServletPath().startsWith("/admin") ? "/admin" : "/user") + "/drive";
     }
 }

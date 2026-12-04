@@ -1,0 +1,72 @@
+package com.example.my_drive.dao;
+
+import com.example.my_drive.model.FileUpload;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.util.List;
+
+@Repository
+public class FileDAO {
+
+    private static final RowMapper<FileUpload> MAPPER = (rs, rowNum) -> {
+        FileUpload f = new FileUpload();
+        f.setUploadId(rs.getLong("upload_id"));
+        f.setUserId(rs.getString("user_id"));
+        f.setFolderId(rs.getString("folder_id"));
+        f.setFileName(rs.getString("file_name"));
+        f.setStoredFileName(rs.getString("stored_file_name"));
+        f.setFilePath(rs.getString("file_path"));
+        f.setRelativePath(rs.getString("relative_path"));
+        f.setFileSize(rs.getLong("file_size"));
+        f.setFileType(rs.getString("file_type"));
+        f.setIpAddress(rs.getString("ip_address"));
+        Timestamp time = rs.getTimestamp("upload_time");
+        f.setUploadTime(time == null ? null : time.toLocalDateTime());
+        return f;
+    };
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public FileDAO(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public int save(FileUpload f) {
+        return jdbcTemplate.update(
+                "insert into files (user_id, folder_id, file_name, stored_file_name, file_path, "
+                        + "relative_path, file_size, file_type, ip_address) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                f.getUserId(), f.getFolderId(), f.getFileName(), f.getStoredFileName(), f.getFilePath(),
+                f.getRelativePath(), f.getFileSize(), f.getFileType(), f.getIpAddress());
+    }
+
+    public List<FileUpload> findByUserId(String userId) {
+        return jdbcTemplate.query(
+                "select upload_id, user_id, folder_id, file_name, stored_file_name, file_path, relative_path, "
+                        + "file_size, file_type, ip_address, upload_time from files "
+                        + "where user_id = ? order by upload_time desc, upload_id desc",
+                MAPPER, userId);
+    }
+        private static final String COLUMNS = "upload_id, user_id, folder_id, file_name, stored_file_name, "
+            + "file_path, relative_path, file_size, file_type, ip_address, upload_time";
+
+    public List<FileUpload> findByFolderIdAndUserId(String folderId, String userId) {
+        return jdbcTemplate.query(
+                "select " + COLUMNS + " from files where folder_id = ? and user_id = ? "
+                        + "order by relative_path, file_name",
+                MAPPER, folderId, userId);
+    }
+
+    public FileUpload findByUploadIdAndUserId(long uploadId, String userId) {
+        List<FileUpload> files = jdbcTemplate.query(
+                "select " + COLUMNS + " from files where upload_id = ? and user_id = ?",
+                MAPPER, uploadId, userId);
+        return files.isEmpty() ? null : files.get(0);
+    }
+
+    public int deleteByUploadIdAndUserId(long uploadId, String userId) {
+        return jdbcTemplate.update("delete from files where upload_id = ? and user_id = ?", uploadId, userId);
+    }
+}

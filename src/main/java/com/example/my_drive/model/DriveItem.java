@@ -1,0 +1,38 @@
+package com.example.my_drive.model;
+
+import java.time.LocalDateTime;
+
+public class DriveItem {
+
+    private boolean folder;
+    private String name;
+    private String path;        // folders: key used to open, download and delete
+    private String sizeText;
+    private String typeText;
+    private LocalDateTime uploadTime;
+    private String uploadedText;
+    private String ipAddress;
+    private Long uploadId;      // single files
+    private int fileCount;
+
+    public boolean isFolder() { return folder; }
+    public void setFolder(boolean folder) { this.folder = folder; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getPath() { return path; }
+    public void setPath(String path) { this.path = path; }
+    public String getSizeText() { return sizeText; }
+    public void setSizeText(String sizeText) { this.sizeText = sizeText; }
+    public String getTypeText() { return typeText; }
+    public void setTypeText(String typeText) { this.typeText = typeText; }
+    public LocalDateTime getUploadTime() { return uploadTime; }
+    public void setUploadTime(LocalDateTime uploadTime) { this.uploadTime = uploadTime; }
+    public String getUploadedText() { return uploadedText; }
+    public void setUploadedText(String uploadedText) { this.uploadedText = uploadedText; }
+    public String getIpAddress() { return ipAddress; }
+    public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
+    public Long getUploadId() { return uploadId; }
+    public void setUploadId(Long uploadId) { this.uploadId = uploadId; }
+    public int getFileCount() { return fileCount; }
+    public void setFileCount(int fileCount) { this.fileCount = fileCount; }
+}
