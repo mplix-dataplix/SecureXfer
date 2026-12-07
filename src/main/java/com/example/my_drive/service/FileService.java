@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -159,9 +160,9 @@ public class FileService {
     public Download downloadFile(long uploadId, String userId) throws IOException {
         FileUpload file = fileDAO.findByUploadIdAndUserId(uploadId, userId);
         if (file == null) throw new IOException("File not found");
-        Path path = ownedPath(file, userId);
-        if (!Files.isRegularFile(path)) throw new IOException("File is missing on disk");
-                return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
+        Path path = locate(file, userId);
+        if (path == null) throw new IOException("File is missing on disk");
+        return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
     }
 
     public FolderZip prepareFolderZip(String userId, String path) throws IOException {
@@ -181,8 +182,8 @@ public class FileService {
         Set<String> used = new HashSet<>();
         try (ZipOutputStream zos = new ZipOutputStream(out)) {
             for (FileUpload f : zip.files()) {
-                Path source = ownedPath(f, userId);
-                if (!Files.isRegularFile(source)) continue;
+                Path source = locate(f, userId);
+                if (source == null) continue;
                 String dir = relativePathOf(f).substring(strip);
                 String entry = uniqueEntry(used, dir.isEmpty() ? f.getFileName() : dir + "/" + f.getFileName());
                 zos.putNextEntry(new ZipEntry(entry));
@@ -217,7 +218,8 @@ public class FileService {
 
     private void removeFromDisk(FileUpload file, String userId) {
         try {
-            Path path = ownedPath(file, userId);
+            Path path = locate(file, userId);
+            if (path == null) return;           // nothing on disk to remove
             Files.deleteIfExists(path);
             removeEmptyParents(path.getParent(), userId);
         } catch (IOException e) {
@@ -297,11 +299,13 @@ public class FileService {
             }
         }
 
-        Comparator<DriveItem> byName = Comparator.comparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);
-        folders.sort(byName);
-        files.sort(byName);
+        Comparator<DriveItem> newestFirst = Comparator
+        .comparing(DriveItem::getUploadTime, Comparator.nullsLast(Comparator.reverseOrder()))
+        .thenComparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);   // tie-break
+
         List<DriveItem> items = new ArrayList<>(folders);
         items.addAll(files);
+        items.sort(newestFirst);
         return new DriveView(items, crumbs);
     }
 
@@ -418,11 +422,43 @@ public class FileService {
         return dir;
     }
 
-    /** The stored path must live inside this user's own directory, whatever the database says. */
-    private Path ownedPath(FileUpload file, String userId) throws IOException {
-        Path path = Paths.get(file.getFilePath()).toAbsolutePath().normalize();
-        if (!path.startsWith(userDirectory(userId))) throw new IOException("Invalid file location");
-        return path;
+    /**
+     * Finds a file on disk, always inside its owner's directory. The path saved in the database is
+     * tried first; if the file is not there (storage moved, or saved by an older version of the app),
+     * it is looked up by its unique stored name. Returns null when it cannot be found.
+     */
+    private Path locate(FileUpload file, String ownerId) throws IOException {
+        Path userDir = userDirectory(ownerId);
+        String stored = file.getStoredFileName();
+        boolean storedNameUsable = stored != null && !stored.isBlank()
+                && stored.equals(Paths.get(stored).getFileName().toString());   // a bare name, no folders
+
+        List<Path> candidates = new ArrayList<>();
+        if (file.getFilePath() != null && !file.getFilePath().isBlank()) {
+            candidates.add(Paths.get(file.getFilePath()).toAbsolutePath().normalize());
+        }
+        if (storedNameUsable) {
+            candidates.add(userDir.resolve(relativePathOf(file)).resolve(stored).normalize());
+            candidates.add(userDir.resolve(stored).normalize());
+        }
+        for (Path candidate : candidates) {
+            if (candidate.startsWith(userDir) && Files.isRegularFile(candidate)) return candidate;
+        }
+
+        if (storedNameUsable && Files.isDirectory(userDir)) {
+            try (Stream<Path> walk = Files.walk(userDir)) {
+                Optional<Path> hit = walk
+                        .filter(p -> p.getFileName().toString().equals(stored) && Files.isRegularFile(p))
+                        .findFirst();
+                if (hit.isPresent()) {
+                    log.info("Found {} at {} (database path was {})", stored, hit.get(), file.getFilePath());
+                    return hit.get();
+                }
+            }
+        }
+        log.warn("File not found on disk: uploadId={}, stored name={}, database path={}",
+                file.getUploadId(), stored, file.getFilePath());
+        return null;
     }
 
     private static boolean isUnnamed(MultipartFile file) {
@@ -513,8 +549,8 @@ public class FileService {
     }
      
     public Download downloadSharedFile(FileUpload file) throws IOException {
-        Path path = ownedPath(file, file.getUserId());
-        if (!Files.isRegularFile(path)) throw new IOException("File is missing on disk");
+        Path path = locate(file, file.getUserId());
+        if (path == null) throw new IOException("File is missing on disk");
         return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
     }
 

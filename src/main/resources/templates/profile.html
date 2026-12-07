@@ -3,51 +3,39 @@
 <head th:replace="~{fragments/layout :: head('Profile management')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('profile')}"></th:block>
-
 <main class="content">
     <div class="container">
-   
-    <section class="card">
-        <h1>Change password</h1>
-        <p>You will be signed out after changing it and will need to sign in again.</p>
+        <h1 class="page-title">Profile management</h1>
+        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
 
-        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}" style="margin-top:16px">Error</div>
-
-        <form th:action="@{/profile/password}" method="post" style="margin-top:20px">
-            <div class="form-group">
-                <label for="currentPassword">Current password</label>
-                <div class="input-wrapper">
-                    <input id="currentPassword" class="form-control" type="password" name="currentPassword"
-                           required autocomplete="current-password">
-                    <button type="button" class="toggle-password" aria-label="Show password" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
-                </div>
+        <section class="card card-narrow">
+            <div class="card-title">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
+                <h2>Change password</h2>
             </div>
+            <p>You will be signed out after changing it and will need to sign in again.</p>
 
-            <div class="form-group">
-                <label for="newPassword">New password</label>
-                <div class="input-wrapper">
-                    <input id="newPassword" class="form-control" type="password" name="newPassword"
-                           required minlength="10" autocomplete="new-password" aria-describedby="pw-hint">
-                    <button type="button" class="toggle-password" aria-label="Show password" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+            <form th:action="@{/profile/password}" method="post">
+                <div class="form-group">
+                    <label for="currentPassword">Current password</label>
+                    <div th:replace="~{fragments/layout :: passwordInput('currentPassword', 'current-password', null)}"></div>
                 </div>
-                <p id="pw-hint" class="hint">At least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol. Must not contain your username.</p>
-            </div>
 
-            <div class="form-group">
-                <label for="confirmNewPassword">Confirm new password</label>
-                <div class="input-wrapper">
-                    <input id="confirmNewPassword" class="form-control" type="password" name="confirmNewPassword"
-                           required minlength="10" autocomplete="new-password">
-                    <button type="button" class="toggle-password" aria-label="Show password" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                <div class="form-group">
+                    <label for="newPassword">New password</label>
+                    <div th:replace="~{fragments/layout :: passwordInput('newPassword', 'new-password', 'pw-hint')}"></div>
+                    <p id="pw-hint" class="hint">At least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol. Must not contain your username.</p>
                 </div>
-            </div>
 
-            <button type="submit" class="btn btn-primary">Change password</button>
-        </form>
-    </section>
+                <div class="form-group">
+                    <label for="confirmNewPassword">Confirm new password</label>
+                    <div th:replace="~{fragments/layout :: passwordInput('confirmNewPassword', 'new-password', null)}"></div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Change password</button>
+            </form>
+        </section>
+    </div>
 </main>
-
-
-
 </body>
 </html>

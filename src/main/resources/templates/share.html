@@ -8,9 +8,9 @@
         <h1 class="page-title">Share</h1>
         <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
 
-        <section class="card share-card">
+        <section class="card card-narrow">
             <div class="card-title">
-                <span class="card-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></span>
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('share')}"></svg></span>
                 <h2 th:text="${target.folder} ? 'Share this folder' : 'Share this file'">Share this file</h2>
             </div>
             <p><strong class="dialog-name" th:text="${target.name}">report.pdf</strong></p>
@@ -28,8 +28,8 @@
                         <option value="" selected disabled>Choose a person</option>
                         <option th:each="person : ${recipients}" th:value="${person.id}" th:text="${person.username}">alice</option>
                     </select>
+                    <p class="share-empty" th:if="${#lists.isEmpty(recipients)}">There are no other accounts to share with yet.</p>
                 </div>
-                <p class="share-empty" th:if="${#lists.isEmpty(recipients)}">There are no other accounts to share with yet.</p>
 
                 <div class="form-actions">
                     <a class="btn btn-ghost"

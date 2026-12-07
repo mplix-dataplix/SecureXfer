@@ -1,11 +1,17 @@
+/* Behaviour shared by every signed-in page:
+     1. confirm dialogs      2. menu (Escape closes it on small screens)
+     3. background uploads with a progress panel
+     4. staying on the page (soft navigation) while an upload is running */
 (() => {
     'use strict';
 
-    /* ------------------------------------------------ confirm dialogs (any page) */
+    const $ = (id) => document.getElementById(id);
+
+    /* ---------------------------------------------------- 1. confirm dialogs */
     document.addEventListener('click', (e) => {
         const opener = e.target.closest('[data-dialog-open]');
         if (opener) {
-            document.getElementById(opener.dataset.dialogOpen)?.showModal();
+            $(opener.dataset.dialogOpen)?.showModal();
             return;
         }
         const closer = e.target.closest('[data-dialog-close]');
@@ -17,30 +23,21 @@
         if (e.target instanceof HTMLDialogElement && e.target.open) e.target.close();
     });
 
-    /* ------------------------------------------------ text size (Normal / Large / Largest) */
-    const SIZES = ['100%', '112.5%', '125%'];
-    const applySize = (i) => {
-        document.documentElement.style.fontSize = SIZES[i];
-        document.querySelectorAll('[data-text-size]').forEach((b) =>
-            b.setAttribute('aria-pressed', String(Number(b.dataset.textSize) === i)));
-    };
-    let savedSize = 0;
-    try { savedSize = Math.min(2, Math.max(0, Number(localStorage.getItem('textSize')) || 0)); } catch { /* storage blocked */ }
-    applySize(savedSize);
-    document.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-text-size]');
-        if (!b) return;
-        const i = Number(b.dataset.textSize);
-        applySize(i);
-        try { localStorage.setItem('textSize', String(i)); } catch { /* storage blocked */ }
+    /* ----------------------------------------------------------- 2. menu */
+    const narrowScreen = matchMedia('(max-width: 1099.98px)');   // same breakpoint as app.css
+    document.addEventListener('keydown', (e) => {
+        const toggle = $('nav-toggle');
+        if (e.key === 'Escape' && toggle?.checked && narrowScreen.matches && !document.querySelector('dialog[open]')) {
+            toggle.checked = false;
+        }
     });
 
-    const panel = document.getElementById('uploadPanel');
-    if (!panel) return;
+    const panel = $('uploadPanel');
+    if (!panel) return;            // login, register and error pages have no upload panel
 
-    const $ = (id) => document.getElementById(id);
-    const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
-    const CSRF = { header: meta('csrf-header'), token: meta('csrf-token') };
+    /* ----------------------------------------------------------- 3. uploads */
+    const csrfMeta = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
+    const CSRF = { header: csrfMeta('csrf-header'), token: csrfMeta('csrf-token') };
     const ui = {
         title: $('uploadTitle'), file: $('uploadFile'), bar: $('uploadBar'),
         info: $('uploadInfo'), errors: $('uploadErrors'), close: $('uploadClose'),
@@ -51,10 +48,9 @@
     let current = null;     // upload in flight: { xhr, item, loaded }
     let running = false;
     let hideTimer = 0;
-    let navId = 0;
+    let navId = 0;          // lets a newer page load win over an older one
     let lastRefresh = 0;
 
-    /* ---------------------------------------------------------------- helpers */
     const fmtBytes = (n) => {
         if (n < 1024) return `${n} B`;
         const units = ['KB', 'MB', 'GB', 'TB'];
@@ -70,25 +66,29 @@
     };
     const uuid = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
         (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+    const setCloseLabel = (text) => {
+        ui.close.title = text;
+        ui.close.setAttribute('aria-label', text);
+    };
 
-    /* ----------------------------------------------------------------- upload */
     function newBatch() {
         ui.errors.replaceChildren();
         return { startedAt: Date.now(), total: 0, done: 0, count: 0, index: 0, cancelled: false, finished: false };
     }
 
+    /** Add the files chosen in a form to the queue and start uploading. */
     function enqueue(form) {
         const input = form.querySelector('input[type="file"]');
         const files = Array.from(input.files);
         if (!files.length) return;
         const parentKey = form.querySelector('input[name="parentKey"]')?.value ?? '';
-        const folder = input.hasAttribute('webkitdirectory');
-        const folderId = folder && !parentKey ? uuid() : '';
+        const isFolder = input.hasAttribute('webkitdirectory');
+        const folderId = isFolder && !parentKey ? uuid() : '';   // one id ties a new top-level folder's files together
         if (!batch || batch.finished) batch = newBatch();
         for (const file of files) {
             queue.push({
                 file, url: form.dataset.uploadUrl, parentKey, folderId,
-                name: folder ? (file.webkitRelativePath || file.name) : file.name,
+                name: isFolder ? (file.webkitRelativePath || file.name) : file.name,
             });
             batch.total += file.size;
             batch.count++;
@@ -97,6 +97,7 @@
         if (!running) run();
     }
 
+    /** Upload one file. Resolves with {} on success, or { error, fatal?, cancelled? }. */
     function send(item) {
         return new Promise((resolve) => {
             const xhr = new XMLHttpRequest();
@@ -136,10 +137,10 @@
         running = true;
         clearTimeout(hideTimer);
         panel.hidden = false;
-        ui.close.title = ui.close.ariaLabel = 'Cancel upload';
+        setCloseLabel('Cancel upload');
         // A light request every minute keeps the idle timer fresh during very long uploads.
         const driveUrl = queue[0].url.replace(/\/upload$/, '');
-        const beat = setInterval(() => fetch(driveUrl, { method: 'HEAD', cache: 'no-store' }).catch(() => {}), 60000);
+        const heartbeat = setInterval(() => fetch(driveUrl, { method: 'HEAD', cache: 'no-store' }).catch(() => {}), 60000);
 
         while (queue.length) {
             const item = queue.shift();
@@ -155,9 +156,9 @@
             } else {
                 batch.done += item.file.size;
             }
-            refresh();
+            refreshDriveList();
         }
-        clearInterval(beat);
+        clearInterval(heartbeat);
         running = false;
         finish();
     }
@@ -168,8 +169,8 @@
         ui.bar.value = pct;
         ui.title.textContent = batch.count > 1 ? `Uploading file ${batch.index} of ${batch.count}` : 'Uploading';
         if (current) {
-            const filePct = current.item.file.size ? Math.floor(current.loaded * 100 / current.item.file.size) : 100;
-            ui.file.textContent = `${current.item.name} (${filePct}%)`;
+            const size = current.item.file.size;
+            ui.file.textContent = `${current.item.name} (${size ? Math.floor(current.loaded * 100 / size) : 100}%)`;
         }
         let info = `${pct}% - ${fmtBytes(done)} of ${fmtBytes(batch.total)}`;
         const seconds = (Date.now() - batch.startedAt) / 1000;
@@ -186,8 +187,8 @@
         if (!batch.cancelled && !failed) ui.bar.value = 100;
         ui.file.textContent = '';
         ui.info.textContent = `${fmtBytes(batch.done)} uploaded in ${fmtTime((Date.now() - batch.startedAt) / 1000)}`;
-        ui.close.title = ui.close.ariaLabel = 'Close';
-        refresh();
+        setCloseLabel('Close');
+        refreshDriveList();
         if (!failed) hideTimer = setTimeout(() => { panel.hidden = true; }, 6000);
     }
 
@@ -205,7 +206,9 @@
         if (running) { e.preventDefault(); e.returnValue = ''; }
     });
 
-    /* ------------------------------------------- stay on the page while uploading */
+    /* ------------------------------- 4. stay on the page while uploading */
+
+    /** Fetch a page and swap in its content and menu, so the upload keeps running. */
     async function show(url, init, push) {
         const id = ++navId;
         let res;
@@ -231,8 +234,8 @@
         window.scrollTo(0, 0);
     }
 
-    /** Re-list the drive after files arrive, unless the person is in the middle of choosing files. */
-    function refresh() {
+    /** Re-list the drive as files arrive, unless the person is in the middle of choosing files. */
+    function refreshDriveList() {
         if (!/\/drive\/?$/.test(location.pathname) || Date.now() - lastRefresh < 3000) return;
         const choosing = Array.from(document.querySelectorAll('form[data-upload] input[type="file"]'))
             .some((input) => input.files.length);
@@ -241,6 +244,7 @@
         show(location.href, undefined, false);
     }
 
+    // While uploading, ordinary links load in place instead of leaving the page.
     document.addEventListener('click', (e) => {
         if (!running || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         const a = e.target.closest('a[href]');

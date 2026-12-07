@@ -212,15 +212,23 @@ public class DriveController {
 
     /* ---------------------------------------------------------------- download */
 
-        @GetMapping("/download/{uploadId}")
-    public ResponseEntity<Resource> download(Authentication authentication, @PathVariable long uploadId) {
+   @GetMapping("/download/{uploadId}")
+    public ResponseEntity<Resource> download(
+            Authentication authentication,
+            @PathVariable long uploadId) {
+
+        String userId = userId(authentication);
+
         try {
-            FileService.Download file = fileService.downloadFile(uploadId, userId(authentication));
+            FileService.Download file = fileService.downloadFile(uploadId, userId);
+
             return ResponseEntity.ok()
                     .contentType(mediaTypeOf(file.contentType()))
                     .header(HttpHeaders.CONTENT_DISPOSITION, attachment(file.fileName()))
                     .body(file.resource());
+
         } catch (IOException e) {
+            log.error("Download failed: uploadId={}, userId={}", uploadId, userId, e);
             return ResponseEntity.notFound().build();
         }
     }

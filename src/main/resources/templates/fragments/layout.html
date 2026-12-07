@@ -1,24 +1,75 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
+<!--/*
+    Shared fragments
+      head(title)                         <head> for every page, including login and error
+      shell(active)                       top bar + sidebar + upload panel (signed-in pages)
+      icons / icon(name)                  SVG sprite and a one-line way to use it
+      authBrand                           logo + name on login, register and error
+      passwordInput(id, autocomplete, describedby)   password field with show/hide button
+*/-->
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title} + ' - My Drive'">My Drive</title>
     <link rel="icon" type="image/png" th:href="@{/img/logo.png}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <!--/* Signed-out and error pages may not have a CSRF token. */-->
+    <th:block th:if="${_csrf != null}">
         <meta name="csrf-header" th:content="${_csrf.headerName}">
-    <meta name="csrf-token" th:content="${_csrf.token}">
+        <meta name="csrf-token" th:content="${_csrf.token}">
+    </th:block>
     <script th:src="@{/js/auth.js}" defer></script>
     <script th:src="@{/js/shell.js}" defer></script>
 </head>
 <body>
+
+<!--/* Icon sprite. Put once per page, then use: <svg th:replace="~{fragments/layout :: icon('folder')}"></svg> */-->
+<svg th:fragment="icons" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+</svg>
+
+<svg th:fragment="icon(name)" class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use th:attr="href=|#i-${name}|"/></svg>
+
+<div th:fragment="authBrand" class="brand-mark">
+    <img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>My Drive</span>
+</div>
+
+<div th:fragment="passwordInput(id, autocomplete, describedby)" class="input-wrapper">
+    <input class="form-control" type="password" required th:id="${id}" th:name="${id}"
+           th:attr="autocomplete=${autocomplete},aria-describedby=${describedby}">
+    <button type="button" class="toggle-password" aria-label="Show password" aria-pressed="false">
+        <svg th:replace="~{fragments/layout :: icon('eye')}"></svg>
+    </button>
+</div>
+
+<!--/* ------------------------------------------------------------ signed-in shell */-->
 <th:block th:fragment="shell(active)">
+    <svg th:replace="~{fragments/layout :: icons}"></svg>
+
+    <!--/* Drives the menu with CSS only; see "App shell" in app.css. */-->
     <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show or hide the menu">
 
     <header class="topbar">
         <div class="topbar-left">
-            <label for="nav-toggle" class="menu-btn" title="Menu">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            <label for="nav-toggle" class="btn btn-ghost menu-btn" title="Menu">
+                <svg th:replace="~{fragments/layout :: icon('menu')}"></svg>
                 <span>Menu</span>
             </label>
             <a class="brand-mark" th:href="@{/dashboard}">
@@ -26,39 +77,30 @@
                 <span>My Drive</span>
             </a>
         </div>
-        <div class="top-actions">
-            <form th:action="@{/logout}" method="post">
-                <button type="submit" class="btn btn-ghost btn-sm">Sign out</button>
-            </form>
-                        <details class="user-menu">
-                <summary class="icon-btn" title="Account" aria-label="Account menu">
-                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    <span class="btn-text">Account</span>
-                </summary>
-                <div class="menu">
-                    <a th:href="@{/profile}">Change password</a>
-                    
-                </div>
-            </details>
-        </div>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="btn btn-ghost" title="Sign out" aria-label="Sign out">
+                <svg th:replace="~{fragments/layout :: icon('logout')}"></svg>
+                <span class="btn-text">Sign out</span>
+            </button>
+        </form>
     </header>
 
     <label for="nav-toggle" class="scrim"></label>
 
     <nav class="sidebar" aria-label="Main menu">
         <a th:href="@{|${navBase}/dashboard|}" th:classappend="${active == 'dashboard'} ? 'active'" th:aria-current="${active == 'dashboard'} ? 'page'">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <svg th:replace="~{fragments/layout :: icon('home')}"></svg>
             <span>Dashboard</span>
         </a>
         <a th:href="@{|${navBase}/drive|}" th:classappend="${active == 'drive'} ? 'active'" th:aria-current="${active == 'drive'} ? 'page'">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            <svg th:replace="~{fragments/layout :: icon('folder')}"></svg>
             <span>My Drive</span>
         </a>
-                 <details class="nav-group" th:open="${active == 'uploads' or active == 'shared'}">
+        <details class="nav-group" th:open="${active == 'uploads' or active == 'shared'}">
             <summary>
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
                 <span>Reports</span>
-                <svg class="ico chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                <span class="chev"><svg th:replace="~{fragments/layout :: icon('chevron-down')}"></svg></span>
             </summary>
             <a class="sub" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
                 <span>Upload history</span>
@@ -68,19 +110,20 @@
             </a>
         </details>
         <a th:if="${isAdmin}" th:href="@{/admin/accounts}" th:classappend="${active == 'accounts'} ? 'active'" th:aria-current="${active == 'accounts'} ? 'page'">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <svg th:replace="~{fragments/layout :: icon('users')}"></svg>
             <span>Accounts</span>
         </a>
         <a th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
-            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
             <span>Profile management</span>
         </a>
     </nav>
-        <aside id="uploadPanel" class="upload-panel" hidden aria-live="polite" aria-label="Upload progress">
+
+    <aside id="uploadPanel" class="upload-panel" hidden aria-live="polite" aria-label="Upload progress">
         <div class="upload-panel-head">
             <strong id="uploadTitle">Uploading</strong>
             <button type="button" id="uploadClose" class="icon-action" title="Cancel upload" aria-label="Cancel upload">
-                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <svg th:replace="~{fragments/layout :: icon('x')}"></svg>
             </button>
         </div>
         <div id="uploadFile" class="upload-file"></div>

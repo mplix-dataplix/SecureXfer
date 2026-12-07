@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+<!--/* Icon + name (+ "Folder" badge) for a share row. Put inside a <td class="cell-name">. */-->
+<div th:fragment="shareName(share)" class="file-name-cell">
+    <svg th:replace="~{fragments/layout :: icon(${share.folder} ? 'folder' : 'file')}"></svg>
+    <span class="name-text" th:text="${share.fileName}">report.pdf</span>
+    <span th:if="${share.folder}" class="badge">Folder</span>
+</div>
+
+<!--/* Read-only list for Upload history (person = 'Shared with') and Shared history ('Shared by'). */-->
+<div th:fragment="historyTable(rows, person, empty)" class="table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th class="col-sl">SL No</th>
+                <th>Name</th>
+                <th>Size</th>
+                <th th:text="${person}">Shared with</th>
+                <th>Shared on</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="share, st : ${rows}">
+                <td class="col-sl meta" th:text="${st.count}">1</td>
+                <td class="cell-name"><div th:replace="~{fragments/tables :: shareName(${share})}"></div></td>
+                <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
+                <td th:attr="data-label=${person}"><strong th:text="${share.username}">bob</strong></td>
+                <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}">
+                <td colspan="5" class="table-empty" th:text="${empty}">Nothing here yet.</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

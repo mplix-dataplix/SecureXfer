@@ -5,15 +5,12 @@
 <th:block th:replace="~{fragments/layout :: shell('dashboard')}"></th:block>
 <main class="content">
     <div class="container">
-    <section class="card">
-        <h1>Hello, <span th:text="${username}">user</span></h1>
-       
-        <ul class="stat-list">
-            <li><span>Signed in as</span><strong th:text="${username}">user</strong></li>
-            <li><span>Inactivity timeout</span><strong th:text="${timeoutMinutes} + ' minutes'">5 minutes</strong></li>
-        </ul>
-        <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
-    </section>
+        <h1 class="page-title">Hello, <span th:text="${username}">user</span></h1>
+
+        <section class="card">
+            <p>You will be signed out after <strong th:text="${timeoutMinutes}">5</strong> minutes of inactivity.</p>
+            <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
+        </section>
     </div>
 </main>
 </body>

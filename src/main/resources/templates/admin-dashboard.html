@@ -5,12 +5,12 @@
 <th:block th:replace="~{fragments/layout :: shell('dashboard')}"></th:block>
 <main class="content">
     <div class="container">
+        <h1 class="page-title">Hello, <span th:text="${username}">admin</span></h1>
+
         <section class="card">
-            <h1>Hello, <span th:text="${username}">admin</span></h1>
-        <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
+            <a class="btn btn-primary btn-lg" th:href="@{|${navBase}/drive|}">Open My Drive</a>
         </section>
     </div>
 </main>
-
 </body>
 </html>

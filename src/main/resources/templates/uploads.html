@@ -8,39 +8,8 @@
         <h1 class="page-title">Upload history</h1>
 
         <section class="card">
-            <p class="audit-note">A read-only record of the files and folders you have shared with other people.</p>
-            <div class="audit-wrap">
-                <table class="audit-table">
-                    <thead>
-                        <tr>
-                            <th class="col-sl">SL No</th>
-                            <th>Name</th>
-                            <th>Size</th>
-                            <th>Shared with</th>
-                            <th>Shared on</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="share, st : ${sent}">
-                            <td class="col-sl mono" th:text="${st.count}">1</td>
-                            <td>
-                                <div class="file-name-cell">
-                                    <svg th:if="${share.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-                                    <svg th:unless="${share.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
-                                    <span class="name-text" th:text="${share.fileName}">report.pdf</span>
-                                    <span th:if="${share.folder}" class="badge">Folder</span>
-                                </div>
-                            </td>
-                            <td class="mono" th:text="${share.sizeText}">1.2 MB</td>
-                            <td><strong th:text="${share.username}">bob</strong></td>
-                            <td class="mono" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(sent)}">
-                            <td colspan="5" class="table-empty">You haven't shared anything yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <p>A read-only record of the files and folders you have shared with other people.</p>
+            <div th:replace="~{fragments/tables :: historyTable(${sent}, 'Shared with', 'You have not shared anything yet.')}"></div>
         </section>
     </div>
 </main>

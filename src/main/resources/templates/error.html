@@ -1,15 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Something went wrong - My Drive</title>
-    <link rel="icon" href="data:,">
-    <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+<head th:replace="~{fragments/layout :: head('Something went wrong')}"></head>
 <body>
 <div class="auth-wrapper">
     <main class="auth-card">
+        <div th:replace="~{fragments/layout :: authBrand}"></div>
+
         <div class="auth-header">
             <h1>Something went wrong</h1>
             <p>The page you asked for is not available.</p>
