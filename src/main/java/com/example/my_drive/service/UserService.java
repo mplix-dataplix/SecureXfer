@@ -130,6 +130,27 @@ public class UserService implements UserDetailsService {
         return userDAO.exists(userId);
     }
 
+    public User findById(String userId) {
+        return userDAO.findById(userId);
+    }
+
+    /** An admin sets a new password for another account. Returns an error message, or null on success. */
+    public String resetPassword(String adminUserId, String targetUserId, String newPassword, String confirmPassword) {
+        if (targetUserId.equals(adminUserId))
+            return "Use Profile management to change your own password.";
+
+        User target = userDAO.findById(targetUserId);
+        if (target == null)
+            return "Choose a person.";
+
+        String error = validatePassword(target.getUsername(), newPassword, confirmPassword);
+        if (error != null)
+            return error;
+
+        userDAO.updatePassword(target.getUserId(), passwordEncoder.encode(newPassword));
+        return null;
+    }
+
     public String changePassword(String username,String currentPassword,String newPassword,String confirmNewPassword) {
         User user=userDAO.findByUsername(normalize(username));
         if (user==null) 

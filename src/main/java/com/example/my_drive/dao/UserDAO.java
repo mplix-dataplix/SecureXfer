@@ -31,7 +31,12 @@ public class UserDAO {
         return users.isEmpty() ? null:users.get(0);
     }
 
-        public List<UserOption> findOptions(String excludeUserId) {
+    public User findById(String userId) {
+        List<User> users = jdbcTemplate.query("select " + COLUMNS + " from users where user_id = ?", USER_MAPPER, userId);
+        return users.isEmpty() ? null : users.get(0);
+    }
+
+    public List<UserOption> findOptions(String excludeUserId) {
         return jdbcTemplate.query(
                 "select user_id, username from users where user_id <> ? order by username",
                 (rs, rowNum) -> new UserOption(rs.getString("user_id"), rs.getString("username")),

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Display users')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('accounts-users')}"></th:block>
+<main class="content">
+    <div class="container">
+        <h1 class="page-title">Display users</h1>
+
+        <section class="card">
+            <p>The list of accounts will appear here.</p>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -109,10 +109,22 @@
                 <span>Shared history</span>
             </a>
         </details>
-        <a th:if="${isAdmin}" th:href="@{/admin/accounts}" th:classappend="${active == 'accounts'} ? 'active'" th:aria-current="${active == 'accounts'} ? 'page'">
-            <svg th:replace="~{fragments/layout :: icon('users')}"></svg>
-            <span>Accounts</span>
-        </a>
+        <details th:if="${isAdmin}" class="nav-group" th:open="${#strings.startsWith(active, 'accounts')}">
+            <summary>
+                <svg th:replace="~{fragments/layout :: icon('users')}"></svg>
+                <span>Accounts</span>
+                <span class="chev"><svg th:replace="~{fragments/layout :: icon('chevron-down')}"></svg></span>
+            </summary>
+            <a class="sub" th:href="@{/admin/accounts}" th:classappend="${active == 'accounts-add'} ? 'active'" th:aria-current="${active == 'accounts-add'} ? 'page'">
+                <span>Add user</span>
+            </a>
+            <a class="sub" th:href="@{/admin/accounts/reset-password}" th:classappend="${active == 'accounts-reset'} ? 'active'" th:aria-current="${active == 'accounts-reset'} ? 'page'">
+                <span>Reset password</span>
+            </a>
+            <a class="sub" th:href="@{/admin/accounts/users}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
+                <span>Display users</span>
+            </a>
+        </details>
         <a th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
             <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
             <span>Profile management</span>
