@@ -8,7 +8,9 @@ import com.example.my_drive.model.ShareItem;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
-
+import com.example.my_drive.dao.ShareDAO.HistoryFilter;
+import com.example.my_drive.model.HistoryPage;
+import java.time.LocalDate;
 import java.io.IOException;
 import java.util.List;
 
@@ -127,6 +129,52 @@ public class ShareService {
         } catch (IllegalArgumentException e) {
             throw new IOException("Folder not available");
         }
+    }
+
+
+
+    public HistoryPage<ShareItem> getReceivedPage(String userId, LocalDate from, LocalDate to,
+                                                String sender, int page, int size) {
+        HistoryFilter f = filter(from, to, sender);
+        int sz = safeSize(size);
+        int total = shareDAO.countReceived(userId, f);
+        int totalPages = totalPages(total, sz);
+        int p = clamp(page, totalPages);
+        return new HistoryPage<>(format(shareDAO.findReceivedPage(userId, f, sz, (p - 1) * sz)),
+                p, sz, total, totalPages);
+    }
+
+    public HistoryPage<ShareItem> getSentPage(String userId, LocalDate from, LocalDate to,
+                                            String recipient, int page, int size) {
+        HistoryFilter f = filter(from, to, recipient);
+        int sz = safeSize(size);
+        int total = shareDAO.countSent(userId, f);
+        int totalPages = totalPages(total, sz);
+        int p = clamp(page, totalPages);
+        return new HistoryPage<>(format(shareDAO.findSentPage(userId, f, sz, (p - 1) * sz)),
+                p, sz, total, totalPages);
+    }
+
+    private static HistoryFilter filter(LocalDate from, LocalDate to, String person) {
+        if (from != null && to != null && from.isAfter(to)) {   // user typed them backwards
+            LocalDate t = from; from = to; to = t;
+        }
+        return new HistoryFilter(
+                from == null ? null : from.atStartOfDay(),
+                to == null ? null : to.plusDays(1).atStartOfDay(),   // end date is inclusive
+                person);
+    }
+
+    private static int safeSize(int size) {
+        return HistoryPage.SIZES.contains(size) ? size : HistoryPage.DEFAULT_SIZE;
+    }
+
+    private static int totalPages(int total, int size) {
+        return Math.max(1, (total + size - 1) / size);
+    }
+
+    private static int clamp(int page, int totalPages) {
+        return Math.min(Math.max(page, 1), totalPages);
     }
 
     private static List<ShareItem> format(List<ShareItem> items) {

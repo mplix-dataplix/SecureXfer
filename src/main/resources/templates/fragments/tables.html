@@ -23,7 +23,7 @@
         </thead>
         <tbody>
             <tr th:each="share, st : ${rows}">
-                <td class="col-sl meta" th:text="${st.count}">1</td>
+                <td class="col-sl meta" th:text="${pg.from + st.index}">1</td>
                 <td class="cell-name"><div th:replace="~{fragments/tables :: shareName(${share})}"></div></td>
                 <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
                 <td th:attr="data-label=${person}"><strong th:text="${share.username}">bob</strong></td>

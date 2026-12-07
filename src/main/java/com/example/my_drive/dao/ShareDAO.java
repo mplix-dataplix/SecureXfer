@@ -4,6 +4,7 @@ import com.example.my_drive.model.ShareItem;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import java.time.LocalDateTime;
 
 import java.sql.Timestamp;
 import java.util.List;
@@ -38,6 +39,65 @@ public class ShareDAO {
     public ShareDAO(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
+
+
+public record HistoryFilter(LocalDateTime from, LocalDateTime toExclusive, String person) { }
+
+public int countReceived(String userId, HistoryFilter f) {
+    return count("recipient_id", "owner_id", userId, f);
+}
+
+public int countSent(String userId, HistoryFilter f) {
+    return count("owner_id", "recipient_id", userId, f);
+}
+
+public List<ShareItem> findReceivedPage(String userId, HistoryFilter f, int limit, int offset) {
+    return findPage("recipient_id", "owner_id", userId, f, limit, offset);
+}
+
+public List<ShareItem> findSentPage(String userId, HistoryFilter f, int limit, int offset) {
+    return findPage("owner_id", "recipient_id", userId, f, limit, offset);
+}
+
+private int count(String me, String other, String userId, HistoryFilter f) {
+    List<Object> args = new java.util.ArrayList<>();
+    String sql = "select count(*) from shares s join users u on u.user_id = s." + other
+            + where(me, userId, f, args);
+    Integer n = jdbcTemplate.queryForObject(sql, Integer.class, args.toArray());
+    return n == null ? 0 : n;
+}
+
+private List<ShareItem> findPage(String me, String other, String userId, HistoryFilter f, int limit, int offset) {
+    List<Object> args = new java.util.ArrayList<>();
+    String sql = "select s.share_id, s.kind, s.item_name, f.file_size, u.username, s.shared_at "
+            + "from shares s left join files f on f.upload_id = s.upload_id "
+            + "join users u on u.user_id = s." + other
+            + where(me, userId, f, args)
+            + " order by s.shared_at desc, s.share_id desc limit ? offset ?";
+    args.add(limit);
+    args.add(offset);
+    return jdbcTemplate.query(sql, LIST_MAPPER, args.toArray());
+}
+
+private static String where(String me, String userId, HistoryFilter f, List<Object> args) {
+    StringBuilder w = new StringBuilder(" where s." + me + " = ?");
+    args.add(userId);
+    if (f.from() != null) {
+        w.append(" and s.shared_at >= ?");
+        args.add(Timestamp.valueOf(f.from()));
+    }
+    if (f.toExclusive() != null) {
+        w.append(" and s.shared_at < ?");
+        args.add(Timestamp.valueOf(f.toExclusive()));
+    }
+    if (f.person() != null && !f.person().isBlank()) {
+        String escaped = f.person().trim().toLowerCase()
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        w.append(" and lower(u.username) like ? escape '!'");
+        args.add("%" + escaped + "%");
+    }
+    return w.toString();
+}
 
     public int createFile(String ownerId, String recipientId, long uploadId, String name) {
         return jdbcTemplate.update(

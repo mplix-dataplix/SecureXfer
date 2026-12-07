@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+<!--/* Filter bar. action = page URL, personLabel = 'Shared by' / 'Shared with' */-->
+<form th:fragment="filterBar(action, personLabel, personPlaceholder)"
+      th:action="@{${action}}" method="get" class="filter-bar">
+    <div class="filter-field">
+        <label for="f-from">Start date</label>
+        <input id="f-from" class="form-control" type="date" name="from" th:value="${from}">
+    </div>
+    <div class="filter-field">
+        <label for="f-to">End date</label>
+        <input id="f-to" class="form-control" type="date" name="to" th:value="${to}">
+    </div>
+    <div class="filter-field">
+        <label for="f-person" th:text="${personLabel}">Shared by</label>
+        <input id="f-person" class="form-control" type="text" name="person" maxlength="100"
+               th:value="${person}" th:placeholder="${personPlaceholder}">
+    </div>
+    <div class="filter-field">
+        <label for="f-size">Per page</label>
+        <select id="f-size" class="form-control" name="size" onchange="this.form.submit()">
+            <option th:each="s : ${pageSizes}" th:value="${s}" th:text="${s}"
+                    th:selected="${s == pg.size}">5</option>
+        </select>
+    </div>
+    <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">Apply</button>
+    <a class="btn btn-ghost" th:href="@{${action}}">Clear</a>
+</div>
+</form>
+
+<!--/* Pager. Every link keeps the filters and page size. */-->
+<nav th:fragment="pager(action)" class="pager" aria-label="Pages">
+    <span class="pager-info">
+        Showing <strong th:text="${pg.from}">1</strong>–<strong th:text="${pg.to}">5</strong>
+        of <strong th:text="${pg.totalItems}">0</strong>
+    </span>
+    <div class="pager-links" th:if="${pg.totalPages > 1}">
+        <a th:if="${pg.hasPrev}"
+           th:href="@{${action}(page=${pg.page - 1}, size=${pg.size}, from=${from}, to=${to}, person=${person})}">‹ Prev</a>
+        <span th:unless="${pg.hasPrev}" class="disabled">‹ Prev</span>
+
+        <th:block th:each="p : ${#numbers.sequence(1, pg.totalPages)}">
+            <span th:if="${p == pg.page}" class="current" aria-current="page" th:text="${p}">1</span>
+            <a th:unless="${p == pg.page}" th:text="${p}"
+               th:href="@{${action}(page=${p}, size=${pg.size}, from=${from}, to=${to}, person=${person})}">2</a>
+        </th:block>
+
+        <a th:if="${pg.hasNext}"
+           th:href="@{${action}(page=${pg.page + 1}, size=${pg.size}, from=${from}, to=${to}, person=${person})}">Next ›</a>
+        <span th:unless="${pg.hasNext}" class="disabled">Next ›</span>
+    </div>
+</nav>
+</body>
+</html>

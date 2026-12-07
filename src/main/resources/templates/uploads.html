@@ -8,9 +8,14 @@
         <h1 class="page-title">Upload history</h1>
 
         <section class="card">
-            <p>A read-only record of the files and folders you have shared with other people.</p>
-            <div th:replace="~{fragments/tables :: historyTable(${sent}, 'Shared with', 'You have not shared anything yet.')}"></div>
-        </section>
+    <p>A read-only record of the files and folders you have shared with other people.</p>
+
+    <form th:replace="~{fragments/pagination :: filterBar(|${navBase}/uploads|, 'Shared with', 'Recipient name')}"></form>
+
+    <div th:replace="~{fragments/tables :: historyTable(${sent}, 'Shared with', 'No shares match your filters.')}"></div>
+
+    <nav th:replace="~{fragments/pagination :: pager(|${navBase}/uploads|)}"></nav>
+</section>
     </div>
 </main>
 </body>

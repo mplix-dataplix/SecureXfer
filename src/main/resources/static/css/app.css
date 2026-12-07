@@ -352,6 +352,37 @@ input[type="file"]::file-selector-button {
 .upload-errors { max-height: 7rem; margin-top: .5rem; overflow-y: auto; list-style: none; font-size: .9rem; font-weight: 600; color: var(--danger); overflow-wrap: anywhere; }
 .upload-errors:empty { display: none; }
 
+/* ============================================== 9. History filters and pager */
+.filter-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 1rem; align-items: end;
+    margin-top: 1.15rem; padding: 1rem; background: var(--page);
+    border: 1px solid var(--line); border-radius: var(--radius);
+}
+.filter-field label { display: block; font-size: .95rem; font-weight: 600; margin-bottom: .4rem; }
+.filter-actions { display: flex; gap: .6rem; }
+.filter-bar + .table-wrap { margin-top: 1rem; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-top: 1rem; }
+.pager-info { color: var(--ink-2); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.pager-info strong { color: var(--ink); }
+
+.pager-links { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pager-links a, .pager-links span {
+    min-width: 2.5rem; min-height: 2.5rem; padding: 0 .8rem;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line-strong); border-radius: var(--radius);
+    background: var(--surface); color: var(--ink); font-size: .95rem; font-weight: 600; text-decoration: none;
+}
+.pager-links a:hover { background: var(--primary-tint); border-color: var(--primary); }
+.pager-links .current { background: var(--primary); border-color: var(--primary); color: #fff; }   /* 8.4:1 */
+.pager-links .disabled { background: var(--page); border-color: var(--line); color: var(--ink-2); cursor: default; }
+
+@media (max-width: 480px) {
+    .filter-actions .btn { flex: 1; }
+    .pager { justify-content: center; text-align: center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .sidebar, .content, .chev { transition: none; }
 }

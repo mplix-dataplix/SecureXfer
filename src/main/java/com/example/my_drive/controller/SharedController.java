@@ -1,14 +1,19 @@
 package com.example.my_drive.controller;
 
+import com.example.my_drive.model.HistoryPage;
 import com.example.my_drive.model.User;
 import com.example.my_drive.service.ShareService;
 import com.example.my_drive.service.UserService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.time.LocalDate;
 
 @Controller
 @RequestMapping({"/user/shared", "/admin/shared"})
@@ -23,13 +28,23 @@ public class SharedController {
     }
 
     @GetMapping
-    public String shared(Authentication authentication, Model model) {
+    public String shared(Authentication authentication, Model model,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                         @RequestParam(required = false) String person,
+                         @RequestParam(defaultValue = "1") int page,
+                         @RequestParam(defaultValue = "5") int size) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) {
             throw new AccessDeniedException("Unknown account");
         }
-        model.addAttribute("sent", shareService.getSent(user.getUserId()));
-        model.addAttribute("received", shareService.getReceived(user.getUserId()));
+        HistoryPage<?> result = shareService.getReceivedPage(user.getUserId(), from, to, person, page, size);
+        model.addAttribute("received", result.getItems());
+        model.addAttribute("pg", result);
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        model.addAttribute("person", person);
+        model.addAttribute("pageSizes", HistoryPage.SIZES);
         return "shared";
     }
 }
