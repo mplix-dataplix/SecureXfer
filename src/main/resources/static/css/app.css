@@ -277,7 +277,34 @@ input[type="file"]::file-selector-button {
 .share-user strong { color: var(--ink); overflow-wrap: anywhere; }
 .share-empty { padding: 1.2rem 0; color: var(--ink-2); }
 
+/* ---------- sidebar "Reports" dropdown (no JS: native <details>) ---------- */
+.nav-group summary {
+    display: flex; align-items: center; gap: .8rem; min-height: var(--tap); padding: .4rem .9rem;
+    border-left: 4px solid transparent; border-radius: var(--radius);
+    color: #dbe8e6; font-size: 1rem; font-weight: 500; cursor: pointer; list-style: none;
+}
+.nav-group summary::-webkit-details-marker { display: none; }
+.nav-group summary:hover { background: var(--deep-hover); color: #fff; }
+.nav-group summary:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.nav-group .chev { margin-left: auto; transition: transform .2s; }
+.nav-group[open] .chev { transform: rotate(180deg); }
+.nav-group a.sub { margin-top: .25rem; padding-left: 2.9rem; }
+@media (prefers-reduced-motion: reduce) { .nav-group .chev { transition: none; } }
 
+/* ---------- audit pages: Upload history / Shared history (read-only tables) ---------- */
+.audit-note { color: var(--ink-2); font-size: .95rem; margin-bottom: 1rem; }
+.audit-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.audit-table { width: 100%; min-width: 44rem; border-collapse: collapse; font-size: .95rem; }
+.audit-table thead th {
+    background: var(--deep); color: #fff; text-align: left;
+    padding: .85rem .8rem; font-size: .85rem; font-weight: 600; white-space: nowrap;
+}
+.audit-table td { padding: .8rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.audit-table tbody tr:nth-child(even) { background: var(--soft); }
+.audit-table tbody tr:last-child td { border-bottom: none; }
+.audit-table .col-sl { width: 1%; text-align: center; white-space: nowrap; }
+.audit-table .mono { color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.audit-table .table-empty { text-align: center; color: var(--ink-2); padding: 2rem .8rem; }
 .upload-panel {
     position: fixed; left: 1rem; bottom: 1rem; z-index: 70; width: min(22rem, calc(100vw - 2rem));
     padding: .9rem 1.1rem; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);

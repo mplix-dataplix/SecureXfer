@@ -1,11 +1,11 @@
-My Drive - login, registration, profile and role-based access 
+My Drive - login, registration, profile, role-based access, file storage and sharing
 
 
 
 Run
-1. Create an empty database `my_drive` (MySQLor MariaDB ).
-2. `cp .env.example .env` and edit it.
-3. `mvn spring-boot:run` and open http://localhost:8080
+1. Create an empty database  my_drive  (MySQLor MariaDB ).
+2.  cp .env.example .env  and edit it.
+3.  mvn spring-boot:run  and open http://localhost:8080
 
 | Variable | Required | Meaning |
 |---|---|---|
@@ -13,6 +13,7 @@ Run
 | DB_USERNAME / DB_PASSWORD | yes | database credentials |
 | SESSION_TIMEOUT_MINUTES | no (5) | idle timeout |
 | COOKIE_SECURE | no (false) | true behind HTTPS |{For localtest false}
+FILE_STORAGE_LOCATION-/uploads- folder where uploaded files are stored on disk
 
 MySQL- jdbc:mysql://localhost:3306/my_drive
 MariaDB- jdbc:mariadb://localhost:3306/my_drive
@@ -47,13 +48,63 @@ USER:	Regular user features (file features to be added)
 Offline use
 The app has no CDN or external resources. Pages load only /css/app.css and /js/auth.js, fonts are system fonts, and no data is fetched from other servers.
 
+Layout 
+Top bar: fixed at the top 
+sidebar- dashboard, my drive, upload history, shared history, accounts, profile management
+Responsive
+Upload progress bar
+
 Database users table:
 user_id-primary key; UUID
 username- unique;lowercase
-email-unique
 password_hash-BCrypt hash 
 role- ADMIN or USER 
 created_at-default local time
+
+files table:
+upload_id- primary, auto increment
+user_id- uuid 
+folder_id- uuid 
+file_name- original file name 
+stored_file_name=UUID 
+file_pth- absolute path n disk 
+relative_path: folder path 
+file_size-size in bytes 
+file_type- type of file 
+ip_address- ip address of the uploaded 
+upload_time- time
+
+shares
+share_id- primary, auto increment 
+owner_id-
+recipient_id 
+kind- file or flder 
+upload_id- file shares 
+folder_key- for folder shares 
+item_name- name of the file/folder shared 
+shared_at- defsult time 
+
+Downloading 
+- File: looked up by upload_id and user_id, checked to be inside the user's directory, and sent as an attachment with its original name and stored content type. Browsers save it and never display it as a page.
+- Folder: sent as a zip, streamed directly so large folders never sit in memory. The folder structure is rebuilt from  relative_path , starting at the downloaded folder's name. Two files with the same name in one folder get (2) added inside the zip.
+
+
+Paths
+ /login ,  /register , /logout- sign in, sign up, sign out 
+/dashboard   redirects to the role's dashboard 
+/user/dashboard ,  /admin/dashboard  dashboards 
+/admin/accounts  (GET, POST) - create an account with a role (ADMIN only) |
+/profile , /profile/password - change password (all signed-in users) 
+  {base}/drive  ( ?path= ) - browse files and folders 
+  {base}/drive/upload  - background upload, one file per request 
+  {base}/drive/files ,  {base}/drive/folder   upload forms 
+  {base}/drive/download/{uploadId}  -download a file 
+  {base}/drive/download-folder?path=  - download a folder as zip 
+  {base}/drive/delete/{uploadId} ,  {base}/drive/delete-folder   delete a file or folder |
+|  {base}/drive/share  (GET, POST) | share page and share action |
+|  {base}/shared  | Shared history |
+
+
 
 Project files
 security/SecurityConfig:
@@ -73,6 +124,19 @@ model/User-
 -model data for User object
 -stores the attributes like username, email, password, userid, createdAt, role fields
 
+model/FileUpload-
+-stores files 
+
+model/DriveItem-
+one row of the files table(file or folder)
+
+model/DriveView-
+model/Crumb
+the rows of one folder view 
+
+model/ShareItem- entry of shares 
+model/UserOption- id and username for the share dropdown
+
 dao/UserDAO:
 - It is a Data access object which is used to communicate with database through sql queries      
 -used to insert a new user into the database 
@@ -80,12 +144,30 @@ dao/UserDAO:
 -Store a new password hash
 -changing an account's role(only for the admin)
 
+
+FileDAO
+-save a file, list a user's files, list a folder's files, find or delete a file by id and owner, find a file through a share.
+
+ShareDAO
+ create file and folder shares, 
+ list sent and received shares, 
+
 service/UserService- 
 -registration rules: username, email format and password rules
 -login lookup: search up on a user using DAO and confirming if the hashed passwords match
 -findByUsername which is used by the profile page 
 -changePassword to check the current password, reject reuse and applies the password rules and saves the new hash 
 -listUsers and changeRole- admin account management, with no self role changes.
+
+FileService
+validation and storage of uploads, folder structure and keys
+ building the file and folder listing and the breadcrumb, file and zip downloads, deletion, 
+formatting of sizes and dates.
+
+ShareService
+checks what may be shared, creates shares
+lists Shared history, 
+lists upload history 
 
 controller/AuthController-
 -serves the login and register pages, and redirects signed-in users to the dashboard.authenticated user 
@@ -109,6 +191,19 @@ controller/ProfileController
 -shows username, email and role.
 -changes the password, ends the session on success and redirects to login with a success message.
 
+DriveController
+share page  under both prefixes.
+
+SharedController
+ Shared history- what files and flders whichw ere shared with the user
+
+ UploadHistoy
+ What files and folders were shared by the user 
+
+NavAdvice gives every page the username, the admin flag and the `/admin` or `/user` prefix for the sidebar links.
+
+UploadErrorAdvice: answer when an upload is over the limit.
+
 templates/login-
 provides login interface for existing users to enter their credentials and access the application
 
@@ -128,12 +223,24 @@ account details and change password form
 templates/error:
 displays an error message when an unexpected error or an application issue occurs
 
+templates/drive
+upload forms, breadcrumb and the files and folders table.
+
+share: the share page with the recipient dropdown.
+
+shared: Shared history 
+
+uploads:upload history
+
+
 static/css/app.css:
 Contains the application's styling, layouts, colours, fonts, buttons, forms
 
-staticjs/auth.js
+static/js/auth.js
 Handles client side authentication related functionality such as login and registration form interactions and their validation
 
+static/js/shell.js 
+background uploads with progress, estimated time, cancel.
 
 
 Dataflow Diagram
@@ -157,10 +264,10 @@ Dataflow Diagram
    AUTH / PROFILE / DASHBOARD CONTROLLERS
                   |
                   ∇
-             USER SERVICE
+SERVICES: UserService, FileService, ShareService
                   |
                   ∇
-               USER DAO
+         DAOs: UserDAO, FileDAO, ShareDAO     
                   |
                   ∇
         MARIADB / MYSQL DATABASE
@@ -182,7 +289,7 @@ Dataflow Diagram
 User: Enters login or registration details.
 Spring Security: applies the idle timeout, CSRF checks and role-based access rules.
 Controllers: receive the request. Admin pages are only reachable by ADMIN, user pages only by USER.
-UserService: Applies validation and business logic.
-UserDAO: Executes SQL queries.
+Service: Applies validation and business logic.
+DAO: Executes SQL queries.
 Database: stores and returns user information, including roles.
 Thymeleaf: Renders the HTML page in the browser.

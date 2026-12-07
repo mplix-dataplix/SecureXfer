@@ -10,14 +10,14 @@
         <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
         <div th:if="${param.uploadError}" class="alert alert-error" role="alert">The upload was too large or had too many files. Try fewer or smaller files.</div>
 
-        <div class="upload-grid">
+        <div class="upload-grid" th:unless="${inOut}">
             <section class="card">
                 <div class="card-title"><span class="card-icon"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span><h2>Upload files</h2></div>
                 <p th:if="${current.isEmpty()}">Select one or more files.</p>
                 <p th:unless="${current.isEmpty()}">Files go into <strong th:text="${locationName}">main</strong>.</p>
                 <form data-upload th:data-upload-url="@{${drive + '/upload'}}"
-                th:with="url=${drive} + '/files'" th:action="@{${url}(_csrf=${_csrf.token})}"
-                method="post" enctype="multipart/form-data">
+                      th:with="url=${drive} + '/files'" th:action="@{${url}(_csrf=${_csrf.token})}"
+                      method="post" enctype="multipart/form-data">
                     <input type="hidden" name="parentKey" th:value="${current}">
                     <div class="form-group">
                         <input class="form-control" type="file" name="files" multiple required aria-label="Choose files">
@@ -31,8 +31,8 @@
                 <p th:if="${current.isEmpty()}">Select a folder</p>
                 <p th:unless="${current.isEmpty()}">The folder is added inside <strong th:text="${locationName}">main</strong>.</p>
                 <form data-upload th:data-upload-url="@{${drive + '/upload'}}"
-                th:with="url=${drive} + '/folder'" th:action="@{${url}(_csrf=${_csrf.token})}"
-                method="post" enctype="multipart/form-data">
+                      th:with="url=${drive} + '/folder'" th:action="@{${url}(_csrf=${_csrf.token})}"
+                      method="post" enctype="multipart/form-data">
                     <input type="hidden" name="parentKey" th:value="${current}">
                     <div class="form-group">
                         <input class="form-control" type="file" name="files" webkitdirectory multiple required aria-label="Choose a folder">
@@ -54,15 +54,16 @@
                 </ol>
             </nav>
 
-            <div class="table-wrap">
-                <table class="table">
+            <!-- normal folders -->
+            <div class="audit-wrap" th:unless="${inOut}">
+                <table class="audit-table drive-table">
                     <thead>
                         <tr>
                             <th>Name</th>
                             <th>Size</th>
                             <th class="col-type">Type</th>
                             <th>Uploaded</th>
-                            <th class="col-ip">IP address</th>
+                            <th>IP address</th>
                             <th class="col-actions">Actions</th>
                         </tr>
                     </thead>
@@ -82,9 +83,9 @@
                             <td class="mono" th:text="${item.sizeText}">1.2 MB</td>
                             <td class="col-type"><span class="badge" th:text="${item.typeText}">image/png</span></td>
                             <td class="mono" th:text="${item.uploadedText}">03 Dec 2026, 10:15</td>
-                            <td class="mono col-ip" th:text="${item.ipAddress}">127.0.0.1</td>
+                            <td class="mono" th:text="${item.ipAddress}">127.0.0.1</td>
                             <td class="cell-actions">
-                                <div class="row-actions">
+                                <div class="row-actions" th:unless="${item.system}">
                                     <a th:unless="${item.folder}" data-hard class="icon-action"
                                        th:href="@{|${drive}/download/${item.uploadId}|}"
                                        th:title="'Download ' + ${item.name}" th:aria-label="'Download ' + ${item.name}">
@@ -95,7 +96,7 @@
                                        th:title="'Download ' + ${item.name} + ' as zip'" th:aria-label="'Download ' + ${item.name} + ' as zip'">
                                         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
                                     </a>
-                                      <a class="icon-action"
+                                    <a class="icon-action"
                                        th:href="${item.folder} ? @{${drive + '/share'}(folder=${item.path}, path=${current})} : @{${drive + '/share'}(file=${item.uploadId}, path=${current})}"
                                        th:title="'Share ' + ${item.name}" th:aria-label="'Share ' + ${item.name}">
                                         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -124,33 +125,55 @@
                                             </div>
                                         </form>
                                     </dialog>
-                                                                        <dialog th:unless="${item.folder}" class="dialog dialog-share"
-                                            th:id="|share-${st.index}|" th:aria-labelledby="|share-${st.index}-title|">
-                                        <form data-soft class="dialog-body" method="post" th:action="@{${drive + '/share'}}">
-                                            <input type="hidden" name="uploadId" th:value="${item.uploadId}">
-                                            <input type="hidden" name="path" th:value="${current}">
-                                            <h3 class="dialog-title" th:id="|share-${st.index}-title|">Share this file</h3>
-                                            <p class="dialog-text">
-                                                <strong class="dialog-name" th:text="${item.name}">report.pdf</strong>
-                                                will appear in the other person's Shared history.
-                                            </p>
-                                            <div class="form-group">
-                                                <label th:for="|share-user-${st.index}|">Their username</label>
-                                                <input class="form-control" type="text" name="username" required maxlength="30"
-                                                       th:id="|share-user-${st.index}|" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus>
-                                            </div>
-                                            <div class="dialog-actions">
-                                                <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
-                                                <button type="submit" class="btn btn-primary">Share</button>
-                                            </div>
-                                        </form>
-                                    </dialog>
                                 </div>
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(items)}">
                             <td colspan="6" class="table-empty"
                                 th:text="${current.isEmpty()} ? 'No files uploaded yet.' : 'This folder is empty.'">No files uploaded yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- the virtual "out" folder: what others shared with me -->
+            <div class="audit-wrap" th:if="${inOut}">
+                <table class="audit-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Size</th>
+                            <th>Shared by</th>
+                            <th>Shared on</th>
+                            <th class="col-actions">Download</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="share : ${outItems}">
+                            <td>
+                                <div class="file-name-cell">
+                                    <svg th:if="${share.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                                    <svg th:unless="${share.folder}" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><polyline points="13 2 13 9 20 9"/></svg>
+                                    <span class="name-text" th:text="${share.fileName}">report.pdf</span>
+                                    <span th:if="${share.folder}" class="badge">Folder</span>
+                                </div>
+                            </td>
+                            <td class="mono" th:text="${share.sizeText}">1.2 MB</td>
+                            <td><strong th:text="${share.username}">alice</strong></td>
+                            <td class="mono" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+                            <td class="cell-actions">
+                                <div class="row-actions">
+                                    <a data-hard class="icon-action"
+                                       th:href="${share.folder} ? @{|${drive}/out/download-folder/${share.shareId}|} : @{|${drive}/out/download/${share.shareId}|}"
+                                       th:title="${share.folder} ? 'Download ' + ${share.fileName} + ' as zip' : 'Download ' + ${share.fileName}"
+                                       th:aria-label="'Download ' + ${share.fileName}">
+                                        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(outItems)}">
+                            <td colspan="5" class="table-empty">Nothing has been shared with you yet.</td>
                         </tr>
                     </tbody>
                 </table>

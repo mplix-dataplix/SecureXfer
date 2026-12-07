@@ -14,7 +14,10 @@ public class DriveItem {
     private String ipAddress;
     private Long uploadId;      // single files
     private int fileCount;
+        private boolean system;     // built-in folder such as "out": no share / delete / download-zip actions
 
+    public boolean isSystem() { return system; }
+    public void setSystem(boolean system) { this.system = system; }
     public boolean isFolder() { return folder; }
     public void setFolder(boolean folder) { this.folder = folder; }
     public String getName() { return name; }

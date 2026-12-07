@@ -496,6 +496,13 @@ public class FileService {
                 userDirectory(userId), userId, ip, folderId);
     }
 
+    public List<DriveItem> getUploadHistory(String userId) {
+    List<DriveItem> items = new ArrayList<>(getView(userId, "").getItems());
+    items.sort(Comparator.comparing(DriveItem::getUploadTime,
+            Comparator.nullsLast(Comparator.reverseOrder())));
+    return items;
+}
+
     private static String abbreviate(String value, int max) {
         if (value == null) return null;
         return value.length() <= max ? value : value.substring(0, max);
