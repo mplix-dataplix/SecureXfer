@@ -19,18 +19,23 @@
                 <th>Size</th>
                 <th th:text="${person}">Shared with</th>
                 <th>Shared on</th>
+                <th>Status</th>
             </tr>
         </thead>
         <tbody>
             <tr th:each="share, st : ${rows}">
-                <td class="col-sl meta" th:text="${pg.from + st.index}">1</td>
+                <td class="col-sl meta" th:text="${st.count}">1</td>
                 <td class="cell-name"><div th:replace="~{fragments/tables :: shareName(${share})}"></div></td>
                 <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
                 <td th:attr="data-label=${person}"><strong th:text="${share.username}">bob</strong></td>
                 <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+                <td data-label="Status">
+                    <span class="badge" th:text="${share.statusText}"
+                          th:classappend="${share.status == 'QUEUED'} ? 'warn' : (${share.status == 'FAILED'} ? 'danger' : 'ok')">Shared</span>
+                </td>
             </tr>
             <tr th:if="${#lists.isEmpty(rows)}">
-                <td colspan="5" class="table-empty" th:text="${empty}">Nothing here yet.</td>
+                <td colspan="6" class="table-empty" th:text="${empty}">Nothing here yet.</td>
             </tr>
         </tbody>
     </table>

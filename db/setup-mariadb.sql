@@ -61,8 +61,10 @@ CREATE TABLE IF NOT EXISTS shares (
     upload_id    BIGINT       NULL,
     folder_key   VARCHAR(540) NULL,
     item_name    VARCHAR(255) NOT NULL,
+    status       VARCHAR(10)  NOT NULL DEFAULT 'QUEUED',   -- QUEUED while being shared, then SHARED (or FAILED)
     shared_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_shares_kind CHECK (kind IN ('FILE', 'FOLDER')),
+    CONSTRAINT chk_shares_status CHECK (status IN ('QUEUED', 'SHARED', 'FAILED')),
     CONSTRAINT fk_shares_owner     FOREIGN KEY (owner_id)     REFERENCES users (user_id)   ON DELETE CASCADE,
     CONSTRAINT fk_shares_recipient FOREIGN KEY (recipient_id) REFERENCES users (user_id)   ON DELETE CASCADE,
     CONSTRAINT fk_shares_file      FOREIGN KEY (upload_id)    REFERENCES files (upload_id) ON DELETE CASCADE,

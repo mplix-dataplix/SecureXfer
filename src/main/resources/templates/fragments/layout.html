@@ -11,6 +11,8 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!--/* A page may set refreshSeconds (th:with on <html>) to reload itself. */-->
+    <meta th:if="${refreshSeconds != null}" http-equiv="refresh" th:attr="content=${refreshSeconds}">
     <title th:text="${title} + ' - My Drive'">My Drive</title>
     <link rel="icon" type="image/png" th:href="@{/img/logo.png}">
     <link rel="stylesheet" th:href="@{/css/app.css}">

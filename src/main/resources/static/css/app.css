@@ -328,6 +328,7 @@ input[type="file"]::file-selector-button {
     background: var(--surface); color: var(--ink-2); font-size: .8rem; font-weight: 500; white-space: nowrap;
 }
 .badge.ok     { border-color: var(--success); background: var(--success-bg); color: var(--success-text); }
+.badge.warn   { border-color: var(--warn);    background: var(--warn-bg);    color: var(--warn-text); font-weight: 600; }
 .badge.danger { border-color: var(--danger);  background: var(--danger-bg);  color: var(--danger-dark); font-weight: 600; }
 .row-actions form { display: inline-flex; }
 .row-actions { display: flex; justify-content: flex-end; align-items: center; gap: .6rem; }

@@ -23,12 +23,15 @@ public class ShareService {
     private final FileDAO fileDAO;
     private final UserService userService;
     private final FileService fileService;
+    private final ShareQueue shareQueue;
 
-    public ShareService(ShareDAO shareDAO, FileDAO fileDAO, UserService userService, FileService fileService) {
+    public ShareService(ShareDAO shareDAO, FileDAO fileDAO, UserService userService,
+                        FileService fileService, ShareQueue shareQueue) {
         this.shareDAO = shareDAO;
         this.fileDAO = fileDAO;
         this.userService = userService;
         this.fileService = fileService;
+        this.shareQueue = shareQueue;
     }
 
     /** What is about to be shared (checked to be yours), or null. */
@@ -57,30 +60,48 @@ public class ShareService {
         return null;
     }
 
-    /** Returns an error message, or null on success. */
+    /**
+     * Saves the share as QUEUED and hands it to the background worker, which marks it SHARED.
+     * Returns an error message, or null when the share was accepted.
+     */
     public String share(String ownerId, Long file, String folder, String recipientId) {
         if (recipientId == null || recipientId.isBlank()) return "Choose who to share with.";
         if (recipientId.equals(ownerId)) return "You can't share with yourself.";
         if (!userService.exists(recipientId)) return "That account no longer exists.";
 
         try {
+            long shareId;
             if (file != null) {
                 FileUpload f = fileDAO.findByUploadIdAndUserId(file, ownerId);
                 if (f == null) return "File not found.";
-                shareDAO.createFile(ownerId, recipientId, f.getUploadId(), f.getFileName());
+                shareId = shareDAO.createFile(ownerId, recipientId, f.getUploadId(), f.getFileName());
             } else if (folder != null && !folder.isBlank()) {
                 FileService.FolderZip zip = fileService.prepareFolderZip(ownerId, folder);   // must exist and be yours
-                shareDAO.createFolder(ownerId, recipientId, fileService.normalizeKey(folder), zip.zipName());
+                shareId = shareDAO.createFolder(ownerId, recipientId, fileService.normalizeKey(folder), zip.zipName());
             } else {
                 return "Nothing to share.";
             }
+            shareQueue.submit(shareId);
             return null;
         } catch (DuplicateKeyException e) {
-            return "Already shared with that person.";
+            return retryFailedShare(ownerId, recipientId, file, folder) ? null : "Already shared with that person.";
         } catch (DataIntegrityViolationException e) {
             return "Could not share. The item or account may no longer exist.";
         } catch (IllegalArgumentException | IOException e) {
             return "Folder not found.";
+        }
+    }
+
+    /** Sharing again after a failure re-queues the old share instead of reporting a duplicate. */
+    private boolean retryFailedShare(String ownerId, String recipientId, Long file, String folder) {
+        try {
+            String key = file == null ? fileService.normalizeKey(folder) : null;
+            Long shareId = shareDAO.reviveFailed(ownerId, recipientId, file, key);
+            if (shareId == null) return false;
+            shareQueue.submit(shareId);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
         }
     }
 

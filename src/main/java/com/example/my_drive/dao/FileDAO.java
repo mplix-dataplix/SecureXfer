@@ -55,7 +55,8 @@ public class FileDAO {
         public FileUpload findSharedFile(long shareId, String userId) {
         List<FileUpload> files = jdbcTemplate.query(
                 "select " + COLUMNS + " from files where upload_id = "
-                        + "(select upload_id from shares where share_id = ? and (owner_id = ? or recipient_id = ?))",
+                        + "(select upload_id from shares where share_id = ? "
+                        + "and (owner_id = ? or (recipient_id = ? and status = 'SHARED')))",
                 MAPPER, shareId, userId, userId);
         return files.isEmpty() ? null : files.get(0);
     }

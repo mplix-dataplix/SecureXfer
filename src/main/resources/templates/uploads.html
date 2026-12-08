@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<!--/* While any row is Queued the page reloads itself every 3 seconds (a plain <meta refresh>, no JavaScript). */-->
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:with="refreshSeconds=(${!#lists.isEmpty(sent.?[queued])} ? 3 : null)">
 <head th:replace="~{fragments/layout :: head('Upload history')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('uploads')}"></th:block>
