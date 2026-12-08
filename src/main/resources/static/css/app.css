@@ -160,6 +160,34 @@ img { max-width: 100%; }
     .card-narrow > form > .form-actions { justify-self: end; }
 }
 
+/* ---- Account menu (top bar, right side), CSS only ---- */
+.user-menu { position: relative; }
+.user-toggle { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.user-btn { max-width: 14rem; }
+.user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-toggle:focus-visible ~ .user-btn { outline: 3px solid var(--primary); outline-offset: 2px; }
+.user-toggle:checked ~ .user-btn { background: var(--primary-tint); border-color: var(--primary); }
+.user-toggle:checked ~ .user-btn .ico:last-child { transform: rotate(180deg); }
+
+.user-dropdown, .user-scrim { display: none; }
+.user-toggle:checked ~ .user-dropdown { display: block; }
+/* invisible layer behind the menu: clicking anywhere outside closes it */
+.user-toggle:checked ~ .user-scrim { display: block; position: fixed; inset: 0; z-index: 64; }
+
+.user-dropdown {
+    position: absolute; right: 0; top: calc(100% + .4rem); z-index: 65;
+    width: 15rem; max-width: calc(100vw - 1.5rem); padding: .35rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    box-shadow: 0 8px 24px rgba(28, 31, 42, .15);
+}
+.user-dropdown form { margin: .25rem 0 0; padding-top: .25rem; border-top: 1px solid var(--line); }
+.user-dropdown a, .user-dropdown button {
+    display: flex; align-items: center; gap: .75rem; width: 100%; min-height: var(--tap);
+    padding: 0 .9rem; background: none; border: 0; border-radius: 6px;
+    font: inherit; font-weight: 600; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer;
+}
+.user-dropdown a:hover, .user-dropdown button:hover { background: var(--primary-tint); color: var(--primary); }
+
 /* Big monitors: three columns and slightly larger type. */
 @media (min-width: 1700px) {
     .card-narrow > form { grid-template-columns: repeat(3, 1fr); }
