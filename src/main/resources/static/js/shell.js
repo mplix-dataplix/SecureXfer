@@ -23,6 +23,11 @@
         if (e.target instanceof HTMLDialogElement && e.target.open) e.target.close();
     });
 
+    /* Selects marked data-autosubmit send their form as soon as the choice changes (e.g. "Per page"). */
+    document.addEventListener('change', (e) => {
+        if (e.target.matches('select[data-autosubmit]')) e.target.form.submit();
+    });
+
     /* ----------------------------------------------------------- 2. menu */
     const narrowScreen = matchMedia('(max-width: 1099.98px)');   // same breakpoint as app.css
     document.addEventListener('keydown', (e) => {

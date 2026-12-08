@@ -5,30 +5,31 @@
 <!--/* Filter bar. action = page URL, personLabel = 'Shared by' / 'Shared with' */-->
 <form th:fragment="filterBar(action, personLabel, personPlaceholder)"
       th:action="@{${action}}" method="get" class="filter-bar">
-    <div class="filter-field">
+    <div class="filter-field filter-date">
         <label for="f-from">Start date</label>
         <input id="f-from" class="form-control" type="date" name="from" th:value="${from}">
     </div>
-    <div class="filter-field">
+    <div class="filter-field filter-date">
         <label for="f-to">End date</label>
         <input id="f-to" class="form-control" type="date" name="to" th:value="${to}">
     </div>
-    <div class="filter-field">
+    <div class="filter-field filter-person">
         <label for="f-person" th:text="${personLabel}">Shared by</label>
         <input id="f-person" class="form-control" type="text" name="person" maxlength="100"
                th:value="${person}" th:placeholder="${personPlaceholder}">
     </div>
-    <div class="filter-field">
+    <div class="filter-field filter-size">
         <label for="f-size">Per page</label>
-        <select id="f-size" class="form-control" name="size" onchange="this.form.submit()">
+        <!--/* data-autosubmit: shell.js submits the form when this changes (inline onchange is blocked by the CSP). */-->
+        <select id="f-size" class="form-control" name="size" data-autosubmit>
             <option th:each="s : ${pageSizes}" th:value="${s}" th:text="${s}"
                     th:selected="${s == pg.size}">5</option>
         </select>
     </div>
     <div class="filter-actions">
-    <button type="submit" class="btn btn-primary">Apply</button>
-    <a class="btn btn-ghost" th:href="@{${action}}">Clear</a>
-</div>
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a class="btn btn-ghost" th:href="@{${action}}">Clear</a>
+    </div>
 </form>
 
 <!--/* Pager. Every link keeps the filters and page size. */-->
