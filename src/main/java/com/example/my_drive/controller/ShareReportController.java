@@ -2,8 +2,10 @@ package com.example.my_drive.controller;
 
 import com.example.my_drive.model.HistoryPage;
 import com.example.my_drive.model.ShareItem;
+import com.example.my_drive.service.CsvExport;
 import com.example.my_drive.service.ShareService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,5 +42,16 @@ public class ShareReportController {
         model.addAttribute("within", within);
         model.addAttribute("pageSizes", HistoryPage.SIZES);
         return "share-reports";
+    }
+
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> export(
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                         @RequestParam(required = false) String person,
+                         @RequestParam(required = false) String within) {
+        return CsvExport.download("share-reports",
+                shareService.getReportForExport(from, to, person, within),
+                CsvExport.Mode.REPORT);
     }
 }

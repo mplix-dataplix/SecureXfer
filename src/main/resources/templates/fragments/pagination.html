@@ -41,6 +41,8 @@
         <button type="submit" class="btn btn-primary">Apply</button>
         <a class="btn btn-ghost" th:href="@{${action}}">Clear</a>
     </div>
+    <a class="btn btn-ghost"
+    th:href="@{|${action}/export|(from=${from}, to=${to}, person=${person}, within=${within})}">Export as CSV</a>
 </form>
 
 <!--/* Pager. Every link keeps the filters and page size. */-->

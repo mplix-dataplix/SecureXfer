@@ -34,6 +34,8 @@ public class ShareService {
         this.shareQueue = shareQueue;
     }
 
+       private static final int EXPORT_LIMIT = 50_000;   // safety cap for CSV exports
+
     /** What is about to be shared (checked to be yours), or null. */
     public DriveItem describeTarget(String ownerId, Long file, String folder) {
         try {
@@ -220,6 +222,21 @@ public class ShareService {
 
     private static int clamp(int page, int totalPages) {
         return Math.min(Math.max(page, 1), totalPages);
+    }
+     
+
+    public List<ShareItem> getSentForExport(String userId, LocalDate from, LocalDate to,
+                                            String recipient, String within) {
+        return format(shareDAO.findSentPage(userId, filter(from, to, recipient, within), EXPORT_LIMIT, 0));
+    }
+
+    public List<ShareItem> getReceivedForExport(String userId, LocalDate from, LocalDate to,
+                                                String sender, String within) {
+        return format(shareDAO.findReceivedPage(userId, filter(from, to, sender, within), EXPORT_LIMIT, 0));
+    }
+
+    public List<ShareItem> getReportForExport(LocalDate from, LocalDate to, String person, String within) {
+        return format(shareDAO.findAllPage(filter(from, to, person, within), EXPORT_LIMIT, 0));
     }
 
     private static List<ShareItem> format(List<ShareItem> items) {

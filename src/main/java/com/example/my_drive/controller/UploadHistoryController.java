@@ -2,9 +2,11 @@ package com.example.my_drive.controller;
 
 import com.example.my_drive.model.HistoryPage;
 import com.example.my_drive.model.User;
+import com.example.my_drive.service.CsvExport;
 import com.example.my_drive.service.ShareService;
 import com.example.my_drive.service.UserService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -57,5 +59,19 @@ public class UploadHistoryController {
         model.addAttribute("pageSizes", HistoryPage.SIZES);
 
         return "uploads";
+    }
+
+    @GetMapping("/export")
+    public ResponseEntity<byte[]> export(Authentication authentication,@RequestParam(required = false)
+                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                          @RequestParam(required = false)
+                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                          @RequestParam(required = false) String person,
+                          @RequestParam(required = false) String within) {
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) throw new AccessDeniedException("Unknown account");
+        return CsvExport.download("upload-history",
+                shareService.getSentForExport(user.getUserId(), from, to, person, within),
+                CsvExport.Mode.SENT);
     }
 }
