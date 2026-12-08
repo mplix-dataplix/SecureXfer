@@ -83,7 +83,7 @@ public class DriveController {
         DriveView view = fileService.getView(userId, shown);
         List<DriveItem> items = new ArrayList<>(view.getItems());
         if (shown.isEmpty()) {
-            items.add(0, outFolder(shareService.getReceived(userId).size()));
+            items.add(Math.min(1, items.size()), outFolder(shareService.getReceived(userId).size()));
         }
         model.addAttribute("inOut", false);
         model.addAttribute("items", items);

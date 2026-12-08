@@ -81,6 +81,11 @@ public class UserDAO {
         jdbcTemplate.update("insert into users (user_id, username, password_hash, role) values (?, ?, ?, ?)",user.getUserId(),user.getUsername(),user.getPassword(),user.getRole().name());
     }
 
+        public List<String[]> findAllIdAndUsername() {
+        return jdbcTemplate.query("select user_id, username from users",
+                (rs, rowNum) -> new String[]{rs.getString(1), rs.getString(2)});
+    }
+
 
     public void updatePassword(String userId,String passwordHash) {
         jdbcTemplate.update("update users set password_hash = ? where user_id = ?",passwordHash,userId);

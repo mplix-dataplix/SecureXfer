@@ -64,6 +64,8 @@ public class UserService implements UserDetailsService {
             {
             return USERNAME_ERROR;
         }
+                if (!FileService.isSafeUsername(name))
+            return "That username can't be used. Choose another.";
         
         String passwordError=validatePassword(name,password,confirmPassword);
         if(passwordError!=null)
@@ -78,6 +80,7 @@ public class UserService implements UserDetailsService {
 
         try {
             userDAO.save(new User(UUID.randomUUID().toString(),name,passwordEncoder.encode(password),role));
+             fileService.ensureUserFolders(name);
             return null;
         } 
         catch (DataIntegrityViolationException duplicate) 
@@ -203,9 +206,19 @@ public class UserService implements UserDetailsService {
         if (name.equals(target.getUsername()) && role == target.getRole())
             return null;                            // nothing changed
 
+                boolean renamed = false;
+        if (!name.equals(target.getUsername())) {
+            User clash = userDAO.findByUsername(name);
+            if (clash != null && !clash.getUserId().equals(targetUserId))
+                return "That username is already taken.";
+            String storageError = fileService.renameUserStorage(targetUserId, target.getUsername(), name);
+            if (storageError != null) return storageError;
+            renamed = true;
+        }
         try {
             userDAO.updateProfile(targetUserId, name, role.name());
         } catch (DataIntegrityViolationException duplicate) {
+            if (renamed) fileService.renameUserStorage(targetUserId, name, target.getUsername());
             return "That username is already taken.";
         }
         endSessions(target.getUsername());          // they sign in again with the new details
@@ -222,7 +235,7 @@ public class UserService implements UserDetailsService {
 
         endSessions(target.getUsername());
         userDAO.delete(targetUserId);               // file and share rows go with it (ON DELETE CASCADE)
-        fileService.deleteUserStorage(targetUserId);
+                fileService.deleteUserStorage(targetUserId, target.getUsername());
         return null;
     }
 

@@ -60,6 +60,15 @@ public class FileDAO {
                 MAPPER, shareId, userId, userId);
         return files.isEmpty() ? null : files.get(0);
     }
+
+        /** After a folder move or rename: swaps the start of every saved path. */
+    public int rewritePathPrefix(String userId, String oldPrefix, String newPrefix) {
+        int len = oldPrefix.codePointCount(0, oldPrefix.length());
+        return jdbcTemplate.update(
+                "update files set file_path = concat(?, substring(file_path, ?)) "
+                        + "where user_id = ? and left(file_path, ?) = ?",
+                newPrefix, len + 1, userId, len, oldPrefix);
+    }
     
     public List<FileUpload> findByFolderIdAndUserId(String folderId, String userId) {
         return jdbcTemplate.query(
