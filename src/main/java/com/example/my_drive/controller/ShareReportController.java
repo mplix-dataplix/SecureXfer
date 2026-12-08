@@ -28,14 +28,16 @@ public class ShareReportController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(required = false) String person,
+                         @RequestParam(required = false) String within,
                          @RequestParam(defaultValue = "1") int page,
                          @RequestParam(defaultValue = "5") int size) {
-        HistoryPage<ShareItem> result = shareService.getReportPage(from, to, person, page, size);
+        HistoryPage<ShareItem> result = shareService.getReportPage(from, to, person, within, page, size);
         model.addAttribute("shares", result.getItems());
         model.addAttribute("pg", result);
         model.addAttribute("from", from);
         model.addAttribute("to", to);
         model.addAttribute("person", person);
+        model.addAttribute("within", within);
         model.addAttribute("pageSizes", HistoryPage.SIZES);
         return "share-reports";
     }

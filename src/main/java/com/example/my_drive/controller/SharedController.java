@@ -32,18 +32,20 @@ public class SharedController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(required = false) String person,
+                         @RequestParam(required = false) String within,
                          @RequestParam(defaultValue = "1") int page,
                          @RequestParam(defaultValue = "5") int size) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) {
             throw new AccessDeniedException("Unknown account");
         }
-        HistoryPage<?> result = shareService.getReceivedPage(user.getUserId(), from, to, person, page, size);
+        HistoryPage<?> result = shareService.getReceivedPage(user.getUserId(), from, to, person, within, page, size);
         model.addAttribute("received", result.getItems());
         model.addAttribute("pg", result);
         model.addAttribute("from", from);
         model.addAttribute("to", to);
         model.addAttribute("person", person);
+        model.addAttribute("within", within);
         model.addAttribute("pageSizes", HistoryPage.SIZES);
         return "shared";
     }

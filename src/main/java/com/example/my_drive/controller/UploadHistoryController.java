@@ -1,4 +1,3 @@
-
 package com.example.my_drive.controller;
 
 import com.example.my_drive.model.HistoryPage;
@@ -35,6 +34,7 @@ public class UploadHistoryController {
                           @RequestParam(required = false)
                           @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                           @RequestParam(required = false) String person,
+                          @RequestParam(required = false) String within,
                           @RequestParam(defaultValue = "1") int page,
                           @RequestParam(defaultValue = "5") int size) {
 
@@ -45,7 +45,7 @@ public class UploadHistoryController {
         }
 
         HistoryPage<?> result = shareService.getSentPage(
-                user.getUserId(), from, to, person, page, size
+                user.getUserId(), from, to, person, within, page, size
         );
 
         model.addAttribute("sent", result.getItems());
@@ -53,6 +53,7 @@ public class UploadHistoryController {
         model.addAttribute("from", from);
         model.addAttribute("to", to);
         model.addAttribute("person", person);
+        model.addAttribute("within", within);
         model.addAttribute("pageSizes", HistoryPage.SIZES);
 
         return "uploads";

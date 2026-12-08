@@ -5,6 +5,17 @@
 <!--/* Filter bar. action = page URL, personLabel = 'Shared by' / 'Shared with' */-->
 <form th:fragment="filterBar(action, personLabel, personPlaceholder)"
       th:action="@{${action}}" method="get" class="filter-bar">
+    <div class="filter-field filter-window">
+        <label for="f-within">Time</label>
+        <select id="f-within" class="form-control" name="within" data-autosubmit>
+            <option value="" th:selected="${within == null or within.isEmpty()}">Any time</option>
+            <option value="1h"  th:selected="${within == '1h'}">Last hour</option>
+            <option value="6h"  th:selected="${within == '6h'}">Last 6 hours</option>
+            <option value="1d"  th:selected="${within == '1d'}">Last 24 hours</option>
+            <option value="7d"  th:selected="${within == '7d'}">Last 7 days</option>
+            <option value="30d" th:selected="${within == '30d'}">Last 30 days</option>
+        </select>
+    </div>
     <div class="filter-field filter-date">
         <label for="f-from">Start date</label>
         <input id="f-from" class="form-control" type="date" name="from" th:value="${from}">
@@ -40,17 +51,17 @@
     </span>
     <div class="pager-links" th:if="${pg.totalPages > 1}">
         <a th:if="${pg.hasPrev}"
-           th:href="@{${action}(page=${pg.page - 1}, size=${pg.size}, from=${from}, to=${to}, person=${person})}">‹ Prev</a>
+           th:href="@{${action}(page=${pg.page - 1}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within})}">‹ Prev</a>
         <span th:unless="${pg.hasPrev}" class="disabled">‹ Prev</span>
 
         <th:block th:each="p : ${#numbers.sequence(1, pg.totalPages)}">
             <span th:if="${p == pg.page}" class="current" aria-current="page" th:text="${p}">1</span>
             <a th:unless="${p == pg.page}" th:text="${p}"
-               th:href="@{${action}(page=${p}, size=${pg.size}, from=${from}, to=${to}, person=${person})}">2</a>
+               th:href="@{${action}(page=${p}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within})}">2</a>
         </th:block>
 
         <a th:if="${pg.hasNext}"
-           th:href="@{${action}(page=${pg.page + 1}, size=${pg.size}, from=${from}, to=${to}, person=${person})}">Next ›</a>
+           th:href="@{${action}(page=${pg.page + 1}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within})}">Next ›</a>
         <span th:unless="${pg.hasNext}" class="disabled">Next ›</span>
     </div>
 </nav>

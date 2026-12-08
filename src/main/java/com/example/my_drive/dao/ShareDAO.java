@@ -47,7 +47,8 @@ public class ShareDAO {
     }
 
 
-public record HistoryFilter(LocalDateTime from, LocalDateTime toExclusive, String person) { }
+/** withinSeconds: only shares from the last N seconds (the "Time" filter); null = any time. */
+public record HistoryFilter(LocalDateTime from, LocalDateTime toExclusive, String person, Long withinSeconds) { }
 
 public int countReceived(String userId, HistoryFilter f) {
     return count("recipient_id", "owner_id", userId, f);
@@ -107,6 +108,10 @@ private static void addDateRange(StringBuilder w, HistoryFilter f, List<Object> 
     if (f.toExclusive() != null) {
         w.append(" and s.shared_at < ?");
         args.add(Timestamp.valueOf(f.toExclusive()));
+    }
+    if (f.withinSeconds() != null) {          // measured on the database clock, so time zones can't skew it
+        w.append(" and s.shared_at >= date_sub(now(), interval ? second)");
+        args.add(f.withinSeconds());
     }
 }
 

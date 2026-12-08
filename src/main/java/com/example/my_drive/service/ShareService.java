@@ -155,8 +155,8 @@ public class ShareService {
 
 
     public HistoryPage<ShareItem> getReceivedPage(String userId, LocalDate from, LocalDate to,
-                                                String sender, int page, int size) {
-        HistoryFilter f = filter(from, to, sender);
+                                                String sender, String within, int page, int size) {
+        HistoryFilter f = filter(from, to, sender, within);
         int sz = safeSize(size);
         int total = shareDAO.countReceived(userId, f);
         int totalPages = totalPages(total, sz);
@@ -166,8 +166,8 @@ public class ShareService {
     }
 
     public HistoryPage<ShareItem> getSentPage(String userId, LocalDate from, LocalDate to,
-                                            String recipient, int page, int size) {
-        HistoryFilter f = filter(from, to, recipient);
+                                            String recipient, String within, int page, int size) {
+        HistoryFilter f = filter(from, to, recipient, within);
         int sz = safeSize(size);
         int total = shareDAO.countSent(userId, f);
         int totalPages = totalPages(total, sz);
@@ -177,8 +177,8 @@ public class ShareService {
     }
 
     /** Admin report: every share on the system (names and times only), newest first. */
-    public HistoryPage<ShareItem> getReportPage(LocalDate from, LocalDate to, String person, int page, int size) {
-        HistoryFilter f = filter(from, to, person);
+    public HistoryPage<ShareItem> getReportPage(LocalDate from, LocalDate to, String person, String within, int page, int size) {
+        HistoryFilter f = filter(from, to, person, within);
         int sz = safeSize(size);
         int total = shareDAO.countAll(f);
         int totalPages = totalPages(total, sz);
@@ -186,14 +186,28 @@ public class ShareService {
         return new HistoryPage<>(format(shareDAO.findAllPage(f, sz, (p - 1) * sz)), p, sz, total, totalPages);
     }
 
-    private static HistoryFilter filter(LocalDate from, LocalDate to, String person) {
+    private static HistoryFilter filter(LocalDate from, LocalDate to, String person, String within) {
         if (from != null && to != null && from.isAfter(to)) {   // user typed them backwards
             LocalDate t = from; from = to; to = t;
         }
         return new HistoryFilter(
                 from == null ? null : from.atStartOfDay(),
                 to == null ? null : to.plusDays(1).atStartOfDay(),   // end date is inclusive
-                person);
+                person,
+                withinSeconds(within));
+    }
+
+    /** The "Time" filter: only these values are accepted; anything else means any time. */
+    private static Long withinSeconds(String within) {
+        if (within == null) return null;
+        return switch (within) {
+            case "1h"  -> 3_600L;
+            case "6h"  -> 21_600L;
+            case "1d"  -> 86_400L;
+            case "7d"  -> 604_800L;
+            case "30d" -> 2_592_000L;
+            default    -> null;
+        };
     }
 
     private static int safeSize(int size) {
