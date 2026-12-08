@@ -15,6 +15,8 @@ public class ShareItem {
     private String ownerId;         // used for downloads only
     private String folderKey;       // used for downloads only
     private String status;          // QUEUED, SHARED or FAILED
+    private String ownerName;       // admin report only: who shared it
+    private String recipientName;   // admin report only: who received it
 
     public Long getShareId() { return shareId; }
     public void setShareId(Long shareId) { this.shareId = shareId; }
@@ -34,6 +36,10 @@ public class ShareItem {
     public void setSharedText(String sharedText) { this.sharedText = sharedText; }
     public String getOwnerId() { return ownerId; }
     public void setOwnerId(String ownerId) { this.ownerId = ownerId; }
+    public String getOwnerName() { return ownerName; }
+    public void setOwnerName(String ownerName) { this.ownerName = ownerName; }
+    public String getRecipientName() { return recipientName; }
+    public void setRecipientName(String recipientName) { this.recipientName = recipientName; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public boolean isQueued() { return "QUEUED".equals(status); }

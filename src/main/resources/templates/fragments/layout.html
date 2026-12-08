@@ -100,7 +100,7 @@
             <svg th:replace="~{fragments/layout :: icon('folder')}"></svg>
             <span>My Drive</span>
         </a>
-        <details class="nav-group" th:open="${active == 'uploads' or active == 'shared'}">
+        <details class="nav-group" th:open="${active == 'uploads' or active == 'shared' or active == 'share-reports'}">
             <summary>
                 <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
                 <span>Reports</span>
@@ -111,6 +111,9 @@
             </a>
             <a class="sub" th:href="@{|${navBase}/shared|}" th:classappend="${active == 'shared'} ? 'active'" th:aria-current="${active == 'shared'} ? 'page'">
                 <span>Shared history</span>
+            </a>
+            <a th:if="${isAdmin}" class="sub" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" th:aria-current="${active == 'share-reports'} ? 'page'">
+                <span>Share reports</span>
             </a>
         </details>
         <details th:if="${isAdmin}" class="nav-group" th:open="${#strings.startsWith(active, 'accounts')}">

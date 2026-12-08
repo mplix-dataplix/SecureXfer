@@ -176,6 +176,16 @@ public class ShareService {
                 p, sz, total, totalPages);
     }
 
+    /** Admin report: every share on the system (names and times only), newest first. */
+    public HistoryPage<ShareItem> getReportPage(LocalDate from, LocalDate to, String person, int page, int size) {
+        HistoryFilter f = filter(from, to, person);
+        int sz = safeSize(size);
+        int total = shareDAO.countAll(f);
+        int totalPages = totalPages(total, sz);
+        int p = clamp(page, totalPages);
+        return new HistoryPage<>(format(shareDAO.findAllPage(f, sz, (p - 1) * sz)), p, sz, total, totalPages);
+    }
+
     private static HistoryFilter filter(LocalDate from, LocalDate to, String person) {
         if (from != null && to != null && from.isAfter(to)) {   // user typed them backwards
             LocalDate t = from; from = to; to = t;

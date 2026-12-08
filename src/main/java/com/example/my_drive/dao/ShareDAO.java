@@ -88,6 +88,18 @@ private List<ShareItem> findPage(String me, String other, String userId, History
 private static String where(String me, String userId, HistoryFilter f, List<Object> args) {
     StringBuilder w = new StringBuilder(" where s." + me + " = ?");
     args.add(userId);
+    addDateRange(w, f, args);
+    if (f.person() != null && !f.person().isBlank()) {
+        w.append(" and lower(u.username) like ? escape '!'");
+        args.add(likePattern(f.person()));
+    }
+    if ("recipient_id".equals(me)) {
+        w.append(" and s.status <> 'FAILED'");     // a sender's failed attempts stay private
+    }
+    return w.toString();
+}
+
+private static void addDateRange(StringBuilder w, HistoryFilter f, List<Object> args) {
     if (f.from() != null) {
         w.append(" and s.shared_at >= ?");
         args.add(Timestamp.valueOf(f.from()));
@@ -96,17 +108,63 @@ private static String where(String me, String userId, HistoryFilter f, List<Obje
         w.append(" and s.shared_at < ?");
         args.add(Timestamp.valueOf(f.toExclusive()));
     }
-    if (f.person() != null && !f.person().isBlank()) {
-        String escaped = f.person().trim().toLowerCase()
-                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        w.append(" and lower(u.username) like ? escape '!'");
-        args.add("%" + escaped + "%");
-    }
-    if ("recipient_id".equals(me)) {
-        w.append(" and s.status <> 'FAILED'");     // a sender's failed attempts stay private
-    }
-    return w.toString();
 }
+
+/** "contains" pattern for LIKE ... ESCAPE '!', with the user's own % and _ made literal. */
+private static String likePattern(String text) {
+    String escaped = text.trim().toLowerCase().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    return "%" + escaped + "%";
+}
+
+    /* ------------------------------------------------ admin report: every share */
+
+    private static final RowMapper<ShareItem> REPORT_MAPPER = (rs, rowNum) -> {
+        ShareItem s = new ShareItem();
+        s.setShareId(rs.getLong("share_id"));
+        s.setFolder("FOLDER".equals(rs.getString("kind")));
+        s.setFileName(rs.getString("item_name"));
+        s.setFileSize(rs.getLong("file_size"));          // NULL for folders reads as 0
+        s.setStatus(rs.getString("status"));
+        s.setOwnerName(rs.getString("owner_name"));
+        s.setRecipientName(rs.getString("recipient_name"));
+        Timestamp time = rs.getTimestamp("shared_at");
+        s.setSharedAt(time == null ? null : time.toLocalDateTime());
+        return s;
+    };
+
+    private static final String REPORT_FROM = " from shares s left join files f on f.upload_id = s.upload_id "
+            + "join users ou on ou.user_id = s.owner_id join users ru on ru.user_id = s.recipient_id";
+
+    public int countAll(HistoryFilter f) {
+        List<Object> args = new java.util.ArrayList<>();
+        Integer n = jdbcTemplate.queryForObject(
+                "select count(*)" + REPORT_FROM + reportWhere(f, args), Integer.class, args.toArray());
+        return n == null ? 0 : n;
+    }
+
+    /** Every share, newest first, whoever sent it. The person filter matches sender or recipient. */
+    public List<ShareItem> findAllPage(HistoryFilter f, int limit, int offset) {
+        List<Object> args = new java.util.ArrayList<>();
+        String sql = "select s.share_id, s.kind, s.item_name, s.status, f.file_size, s.shared_at, "
+                + "ou.username as owner_name, ru.username as recipient_name"
+                + REPORT_FROM + reportWhere(f, args)
+                + " order by s.shared_at desc, s.share_id desc limit ? offset ?";
+        args.add(limit);
+        args.add(offset);
+        return jdbcTemplate.query(sql, REPORT_MAPPER, args.toArray());
+    }
+
+    private static String reportWhere(HistoryFilter f, List<Object> args) {
+        StringBuilder w = new StringBuilder(" where 1 = 1");
+        addDateRange(w, f, args);
+        if (f.person() != null && !f.person().isBlank()) {
+            w.append(" and (lower(ou.username) like ? escape '!' or lower(ru.username) like ? escape '!')");
+            String pattern = likePattern(f.person());
+            args.add(pattern);
+            args.add(pattern);
+        }
+        return w.toString();
+    }
 
     /** New shares start as QUEUED; ShareQueue marks them SHARED. Returns the new share id. */
     public long createFile(String ownerId, String recipientId, long uploadId, String name) {

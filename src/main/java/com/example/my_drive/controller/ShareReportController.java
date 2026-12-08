@@ -1,0 +1,42 @@
+package com.example.my_drive.controller;
+
+import com.example.my_drive.model.HistoryPage;
+import com.example.my_drive.model.ShareItem;
+import com.example.my_drive.service.ShareService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.time.LocalDate;
+
+/** Admin only (SecurityConfig restricts /admin/**): every share on the system, with no way to open the files. */
+@Controller
+@RequestMapping("/admin/share-reports")
+public class ShareReportController {
+
+    private final ShareService shareService;
+
+    public ShareReportController(ShareService shareService) {
+        this.shareService = shareService;
+    }
+
+    @GetMapping
+    public String report(Model model,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                         @RequestParam(required = false) String person,
+                         @RequestParam(defaultValue = "1") int page,
+                         @RequestParam(defaultValue = "5") int size) {
+        HistoryPage<ShareItem> result = shareService.getReportPage(from, to, person, page, size);
+        model.addAttribute("shares", result.getItems());
+        model.addAttribute("pg", result);
+        model.addAttribute("from", from);
+        model.addAttribute("to", to);
+        model.addAttribute("person", person);
+        model.addAttribute("pageSizes", HistoryPage.SIZES);
+        return "share-reports";
+    }
+}

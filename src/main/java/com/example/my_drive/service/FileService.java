@@ -318,11 +318,12 @@ public class FileService {
             }
         }
 
-        Comparator<DriveItem> byName = Comparator.comparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);
-        folders.sort(byName);
-        files.sort(byName);
+        Comparator<DriveItem> newestFirst = Comparator
+                .comparing(DriveItem::getUploadTime, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);
         List<DriveItem> items = new ArrayList<>(folders);
         items.addAll(files);
+        items.sort(newestFirst);
         return new DriveView(items, crumbs);
     }
 

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!--/* While any row is Queued the page reloads itself every 3 seconds (a plain <meta refresh>, no JavaScript). */-->
+<html xmlns:th="http://www.thymeleaf.org" lang="en"
+      th:with="refreshSeconds=(${!#lists.isEmpty(shares.?[queued])} ? 3 : null)">
+<head th:replace="~{fragments/layout :: head('Share reports')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('share-reports')}"></th:block>
+<main class="content">
+    <div class="container">
+        <h1 class="page-title">Share reports</h1>
+
+        <section class="card">
+            <p>Every file and folder shared between accounts. You can see what was shared, by whom and with whom, but you cannot open or download the files from here.</p>
+
+            <form th:replace="~{fragments/pagination :: filterBar('/admin/share-reports', 'User', 'Sender or recipient')}"></form>
+
+            <div th:replace="~{fragments/tables :: reportTable(${shares}, 'No shares match your filters.')}"></div>
+
+            <nav th:replace="~{fragments/pagination :: pager('/admin/share-reports')}"></nav>
+        </section>
+    </div>
+</main>
+</body>
+</html>
