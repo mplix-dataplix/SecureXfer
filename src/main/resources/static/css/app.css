@@ -141,7 +141,34 @@ img { max-width: 100%; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: clamp(1.15rem, 3vw, 1.5rem); }
 .card + .card { margin-top: 1.25rem; }
-.card-narrow { max-width: 34rem; }          /* forms stay readable on wide screens */
+
+/* Form pages (Share, Add user, Reset password, Profile): fill the available width. */
+.card-narrow { width: 100%; max-width: none; }
+.container:has(> .card-narrow) { max-width: none; }
+
+/* Laptop and larger: roomier card, two columns of fields. */
+@media (min-width: 1100px) {
+    .card-narrow { padding: 2rem 2.25rem; }
+    .card-narrow > form {
+        display: grid; grid-template-columns: 1fr 1fr;
+        gap: 0 2rem; align-items: start;
+    }
+    .card-narrow > form .form-group { margin-bottom: 1.5rem; }
+    .card-narrow > form > .btn,
+    .card-narrow > form > .form-actions { grid-column: 1 / -1; }
+    .card-narrow > form > .btn { justify-self: start; }
+    .card-narrow > form > .form-actions { justify-self: end; }
+}
+
+/* Big monitors: three columns and slightly larger type. */
+@media (min-width: 1700px) {
+    .card-narrow > form { grid-template-columns: repeat(3, 1fr); }
+    .card-narrow h2 { font-size: 1.4rem; }
+    .card-narrow > p, .card-narrow > p + p { font-size: 1.05rem; }
+    .card-narrow .card-icon { width: 3rem; height: 3rem; }
+    .card-narrow .form-control { min-height: 3rem; font-size: 1.05rem; }
+}
+
 .card h2 { font-size: 1.2rem; line-height: 1.3; }
 .card > p { color: var(--ink-2); font-size: .95rem; }
 .card > form { margin-top: 1.15rem; }

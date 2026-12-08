@@ -23,6 +23,15 @@
                            required maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false">
                 </div>
 
+
+                <div class="form-group">
+                    <label for="role">Role</label>
+                    <select id="role" class="form-control" name="role" required>
+                        <option value="USER" th:selected="${formRole != 'ADMIN'}">User</option>
+                        <option value="ADMIN" th:selected="${formRole == 'ADMIN'}">Admin</option>
+                    </select>
+                </div>
+
                 <div class="form-group">
                     <label for="password">Password</label>
                     <div th:replace="~{fragments/layout :: passwordInput('password', 'new-password', 'pw-hint')}"></div>
@@ -34,13 +43,6 @@
                     <div th:replace="~{fragments/layout :: passwordInput('confirmPassword', 'new-password', null)}"></div>
                 </div>
 
-                <div class="form-group">
-                    <label for="role">Role</label>
-                    <select id="role" class="form-control" name="role" required>
-                        <option value="USER" th:selected="${formRole != 'ADMIN'}">User</option>
-                        <option value="ADMIN" th:selected="${formRole == 'ADMIN'}">Admin</option>
-                    </select>
-                </div>
 
                 <button type="submit" class="btn btn-primary">Create account</button>
             </form>

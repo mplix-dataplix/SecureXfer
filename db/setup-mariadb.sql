@@ -39,21 +39,6 @@ CREATE TABLE IF NOT EXISTS files (
 
 USE my_drive;
 CREATE TABLE IF NOT EXISTS shares (
-    share_id     BIGINT      NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    upload_id    BIGINT      NOT NULL,
-    owner_id     VARCHAR(36) NOT NULL,
-    recipient_id VARCHAR(36) NOT NULL,
-    shared_at    TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_shares_file      FOREIGN KEY (upload_id)    REFERENCES files (upload_id) ON DELETE CASCADE,
-    CONSTRAINT fk_shares_owner     FOREIGN KEY (owner_id)     REFERENCES users (user_id)   ON DELETE CASCADE,
-    CONSTRAINT fk_shares_recipient FOREIGN KEY (recipient_id) REFERENCES users (user_id)   ON DELETE CASCADE,
-    CONSTRAINT uq_shares_file_recipient UNIQUE (upload_id, recipient_id),
-    INDEX idx_shares_recipient (recipient_id, shared_at),
-    INDEX idx_shares_owner (owner_id, shared_at)
-);
-
-USE my_drive;
-CREATE TABLE IF NOT EXISTS shares (
     share_id     BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
     owner_id     VARCHAR(36)  NOT NULL,
     recipient_id VARCHAR(36)  NOT NULL,

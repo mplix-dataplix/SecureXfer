@@ -10,8 +10,7 @@
         <h1 class="page-title">Share reports</h1>
 
         <section class="card">
-            <p>Every file and folder shared between accounts. You can see what was shared, by whom and with whom, but you cannot open or download the files from here.</p>
-
+            
             <form th:replace="~{fragments/pagination :: filterBar('/admin/share-reports', 'User', 'Sender or recipient')}"></form>
 
             <div th:replace="~{fragments/tables :: reportTable(${shares}, 'No shares match your filters.')}"></div>
