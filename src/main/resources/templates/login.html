@@ -15,6 +15,8 @@
         <div th:if="${param.expired}" class="alert alert-warn" role="alert">Your session expired because of inactivity. Please sign in again.</div>
         <div th:if="${param.error}" class="alert alert-error" role="alert">Invalid username or password.</div>
         <div th:if="${param.locked}" class="alert alert-error" role="alert">Too many failed attempts. Please try again in 15 minutes.</div>
+        <div th:if="${param.accountLocked}" class="alert alert-error" role="alert">This account is locked, so you can't sign in. Please contact an administrator.</div>
+        <div th:if="${param.ended}" class="alert alert-warn" role="alert">An administrator ended your session. Please sign in again.</div>
         <div th:if="${param.logout}" class="alert alert-success" role="status">You have been signed out.</div>
         <div th:if="${param.registered}" class="alert alert-success" role="status">Account created. You can sign in now.</div>
         <div th:if="${param.passwordChanged}" class="alert alert-success" role="status">Your password was changed. Please sign in again.</div>

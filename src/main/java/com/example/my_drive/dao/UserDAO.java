@@ -2,20 +2,22 @@ package com.example.my_drive.dao;
 import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserOption;
+import com.example.my_drive.model.UserRow;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import java.sql.Timestamp;
 import java.util.List;
 
 @Repository
 public class UserDAO {
 
     private static final RowMapper<User> USER_MAPPER=(rs, rowNum) ->
-            new User(rs.getString("user_id"),rs.getString("username"),rs.getString("password_hash"),Role.valueOf(rs.getString("role")));
+            new User(rs.getString("user_id"),rs.getString("username"),rs.getString("password_hash"),Role.valueOf(rs.getString("role")),rs.getBoolean("locked"));
 
    
-    private static final String COLUMNS="user_id, username,password_hash, role";
+    private static final String COLUMNS="user_id, username, password_hash, role, locked";
     private final JdbcTemplate jdbcTemplate;
 
 
@@ -34,6 +36,29 @@ public class UserDAO {
     public User findById(String userId) {
         List<User> users = jdbcTemplate.query("select " + COLUMNS + " from users where user_id = ?", USER_MAPPER, userId);
         return users.isEmpty() ? null : users.get(0);
+    }
+
+    public List<UserRow> findAllRows() {
+        return jdbcTemplate.query(
+                "select user_id, username, role, locked, created_at from users order by username",
+                (rs, rowNum) -> {
+                    Timestamp created = rs.getTimestamp("created_at");
+                    return new UserRow(rs.getString("user_id"), rs.getString("username"), rs.getString("role"),
+                            rs.getBoolean("locked"), created == null ? null : created.toLocalDateTime());
+                });
+    }
+
+    public void setLocked(String userId, boolean locked) {
+        jdbcTemplate.update("update users set locked = ? where user_id = ?", locked, userId);
+    }
+
+    public void updateProfile(String userId, String username, String role) {
+        jdbcTemplate.update("update users set username = ?, role = ? where user_id = ?", username, role, userId);
+    }
+
+    /** Their files and shares go with them (ON DELETE CASCADE in the schema). */
+    public int delete(String userId) {
+        return jdbcTemplate.update("delete from users where user_id = ?", userId);
     }
 
     public List<UserOption> findOptions(String excludeUserId) {

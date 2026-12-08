@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head th:replace="~{fragments/layout :: head('Accounts')}"></head>
+<head th:replace="~{fragments/layout :: head('Add user')}"></head>
 <body>
-<th:block th:replace="~{fragments/layout :: shell('accounts')}"></th:block>
+<th:block th:replace="~{fragments/layout :: shell('accounts-add')}"></th:block>
 <main class="content">
     <div class="container">
-        <h1 class="page-title">Accounts</h1>
+        <h1 class="page-title">Add user</h1>
         <div th:if="${notice}" class="alert alert-success" role="status" th:text="${notice}">Done</div>
         <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
 
         <section class="card card-narrow">
             <div class="card-title">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('users')}"></svg></span>
-                <h2>Create account</h2>
+                <h2>New account</h2>
             </div>
             <p>The person can change their password later from Profile management.</p>
 

@@ -3,8 +3,11 @@ package com.example.my_drive.service;
 import com.example.my_drive.dao.UserDAO;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserOption;
+import com.example.my_drive.model.UserRow;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -22,14 +25,20 @@ import java.util.UUID;
 public class UserService implements UserDetailsService {
 
     private static final String USERNAME_REGEX ="^[A-Za-z0-9._-]{3,30}$";
+    private static final String USERNAME_ERROR ="Username must be 3-30 characters: letters, numbers, dots, underscores or hyphens.";
     private static final int MIN_PASSWORD_LENGTH =10;
     private static final int MAX_PASSWORD_BYTES =72; 
     private final UserDAO userDAO;
     private final PasswordEncoder passwordEncoder;
+    private final FileService fileService;
+    private final SessionRegistry sessionRegistry;
 
-    public UserService(UserDAO userDAO,PasswordEncoder passwordEncoder) {
+    public UserService(UserDAO userDAO, PasswordEncoder passwordEncoder,
+                       FileService fileService, SessionRegistry sessionRegistry) {
         this.userDAO=userDAO;
         this.passwordEncoder=passwordEncoder;
+        this.fileService=fileService;
+        this.sessionRegistry=sessionRegistry;
     }
 
     public String register(String username,String password,String confirmPassword) 
@@ -53,7 +62,7 @@ public class UserService implements UserDetailsService {
         String name=normalize(username);
         if(!name.matches(USERNAME_REGEX)) 
             {
-            return "Username must be 3-30 characters: letters, numbers, dots, underscores or hyphens.";
+            return USERNAME_ERROR;
         }
         
         String passwordError=validatePassword(name,password,confirmPassword);
@@ -109,7 +118,8 @@ public class UserService implements UserDetailsService {
             throw new UsernameNotFoundException("Unknown user");
         }
         return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername()).password(user.getPassword()).roles(user.getRole().name()).build();
+                .withUsername(user.getUsername()).password(user.getPassword()).roles(user.getRole().name())
+                .accountLocked(user.isLocked()).build();
     }
 
 
@@ -149,6 +159,80 @@ public class UserService implements UserDetailsService {
 
         userDAO.updatePassword(target.getUserId(), passwordEncoder.encode(newPassword));
         return null;
+    }
+
+    /* ------------------------------------------------ admin: manage accounts */
+
+    public List<UserRow> listUsers(String currentUserId) {
+        List<UserRow> rows = userDAO.findAllRows();
+        for (UserRow row : rows) {
+            row.setCreatedText(FileService.whenText(row.getCreatedAt()));
+            row.setSelf(row.getId().equals(currentUserId));
+        }
+        return rows;
+    }
+
+    /** Lock or unlock another account. Returns an error message, or null on success. */
+    public String setLocked(String adminUserId, String targetUserId, boolean locked) {
+        if (targetUserId.equals(adminUserId))
+            return "You can't lock or unlock your own account.";
+        User target = userDAO.findById(targetUserId);
+        if (target == null)
+            return "That account no longer exists.";
+
+        userDAO.setLocked(targetUserId, locked);
+        if (locked)
+            endSessions(target.getUsername());      // they are signed out straight away
+        return null;
+    }
+
+    /** Change another account's username and role. Returns an error message, or null on success. */
+    public String updateAccount(String adminUserId, String targetUserId, String username, String roleName) {
+        if (targetUserId.equals(adminUserId))
+            return "You can't edit your own account here.";
+        User target = userDAO.findById(targetUserId);
+        if (target == null)
+            return "That account no longer exists.";
+
+        String name = normalize(username);
+        if (!name.matches(USERNAME_REGEX))
+            return USERNAME_ERROR;
+        Role role = Role.fromString(roleName);
+        if (role == null)
+            return "Choose a valid role";
+        if (name.equals(target.getUsername()) && role == target.getRole())
+            return null;                            // nothing changed
+
+        try {
+            userDAO.updateProfile(targetUserId, name, role.name());
+        } catch (DataIntegrityViolationException duplicate) {
+            return "That username is already taken.";
+        }
+        endSessions(target.getUsername());          // they sign in again with the new details
+        return null;
+    }
+
+    /** Delete another account with all its files and shares. Returns an error message, or null on success. */
+    public String deleteUser(String adminUserId, String targetUserId) {
+        if (targetUserId.equals(adminUserId))
+            return "You can't delete your own account.";
+        User target = userDAO.findById(targetUserId);
+        if (target == null)
+            return "That account no longer exists.";
+
+        endSessions(target.getUsername());
+        userDAO.delete(targetUserId);               // file and share rows go with it (ON DELETE CASCADE)
+        fileService.deleteUserStorage(targetUserId);
+        return null;
+    }
+
+    /** Signs a person out everywhere: their next request is sent to the login page. */
+    private void endSessions(String username) {
+        for (Object principal : sessionRegistry.getAllPrincipals()) {
+            if (principal instanceof UserDetails details && details.getUsername().equals(username)) {
+                sessionRegistry.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
+            }
+        }
     }
 
     public String changePassword(String username,String currentPassword,String newPassword,String confirmNewPassword) {

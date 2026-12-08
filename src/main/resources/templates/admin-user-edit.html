@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Edit user')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('accounts-users')}"></th:block>
+<main class="content">
+    <div class="container">
+        <h1 class="page-title">Edit user</h1>
+        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
+
+        <section class="card card-narrow">
+            <div class="card-title">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('edit')}"></svg></span>
+                <h2 th:text="${target.username}">alice</h2>
+            </div>
+            <p>If you change the username or role, the person is signed out and signs in again with the new details.</p>
+
+            <form th:action="@{|/admin/accounts/users/${target.userId}/edit|}" method="post">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input id="username" class="form-control" type="text" name="username" th:value="${formUsername}"
+                           required maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false">
+                    <p class="hint">3-30 characters: letters, numbers, dots, underscores, hyphens.</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="role">Role</label>
+                    <select id="role" class="form-control" name="role" required>
+                        <option value="USER" th:selected="${formRole != 'ADMIN'}">User</option>
+                        <option value="ADMIN" th:selected="${formRole == 'ADMIN'}">Admin</option>
+                    </select>
+                </div>
+
+                <div class="form-actions">
+                    <a class="btn btn-ghost" th:href="@{/admin/accounts/users}">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</main>
+</body>
+</html>

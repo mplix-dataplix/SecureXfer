@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     username      VARCHAR(30)  NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
     role          VARCHAR(10)  NOT NULL DEFAULT 'USER',
+    locked        BOOLEAN      NOT NULL DEFAULT FALSE, 
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_users_role CHECK (role IN ('ADMIN', 'USER'))
 );

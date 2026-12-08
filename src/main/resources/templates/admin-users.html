@@ -6,9 +6,78 @@
 <main class="content">
     <div class="container">
         <h1 class="page-title">Display users</h1>
+        <div th:if="${notice}" class="alert alert-success" role="status" th:text="${notice}">Done</div>
+        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
 
         <section class="card">
-            <p>The list of accounts will appear here.</p>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Created</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row, st : ${users}">
+                            <td class="cell-name">
+                                <div class="file-name-cell">
+                                    <span class="name-text" th:text="${row.username}">alice</span>
+                                    <span th:if="${row.self}" class="badge">You</span>
+                                </div>
+                            </td>
+                            <td data-label="Role" th:text="${row.role == 'ADMIN'} ? 'Admin' : 'User'">User</td>
+                            <td data-label="Status">
+                                <span class="badge" th:classappend="${row.locked} ? 'danger' : 'ok'"
+                                      th:text="${row.locked} ? 'Locked' : 'Active'">Active</span>
+                            </td>
+                            <td class="meta" data-label="Created" th:text="${row.createdText}">03 Dec 2026, 10:15</td>
+                            <td class="cell-actions">
+                                <div class="row-actions" th:unless="${row.self}">
+                                    <a class="icon-action" th:href="@{|/admin/accounts/users/${row.id}/edit|}"
+                                       th:title="'Edit ' + ${row.username}" th:aria-label="'Edit ' + ${row.username}">
+                                        <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
+                                    </a>
+
+                                    <form th:action="@{|/admin/accounts/users/${row.id}/${row.locked ? 'unlock' : 'lock'}|}" method="post">
+                                        <button type="submit" class="icon-action"
+                                                th:title="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}"
+                                                th:aria-label="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}">
+                                            <svg th:replace="~{fragments/layout :: icon(${row.locked} ? 'unlock' : 'lock')}"></svg>
+                                        </button>
+                                    </form>
+
+                                    <button type="button" class="icon-action danger"
+                                            th:data-dialog-open="|del-${st.index}|"
+                                            th:title="'Delete ' + ${row.username}" th:aria-label="'Delete ' + ${row.username}">
+                                        <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                                    </button>
+
+                                    <dialog class="dialog" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
+                                        <form class="dialog-body" method="post" th:action="@{|/admin/accounts/users/${row.id}/delete|}">
+                                            <h3 class="dialog-title" th:id="|del-${st.index}-title|">Delete this account?</h3>
+                                            <p class="dialog-text">
+                                                <strong class="dialog-name" th:text="${row.username}">alice</strong>
+                                                and all of their files and shares will be removed. This can't be undone.
+                                            </p>
+                                            <div class="form-actions">
+                                                <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+                                                <button type="submit" class="btn btn-danger">Delete</button>
+                                            </div>
+                                        </form>
+                                    </dialog>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(users)}">
+                            <td colspan="5" class="table-empty">There are no accounts yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
     </div>
 </main>

@@ -6,14 +6,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HeaderWriterLogoutHandler;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfException;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.header.writers.ClearSiteDataHeaderWriter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 
@@ -31,8 +35,20 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder(12);
     }
 
+    /** Knows every signed-in session, so an admin can sign someone out (lock, edit, delete). */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http,@Value("${app.session.timeout-minutes}") long timeoutMinutes) throws Exception {
+    public SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /** Tells the registry when a session ends. */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,SessionRegistry sessionRegistry,@Value("${app.session.timeout-minutes}") long timeoutMinutes) throws Exception {
 
         http
             
@@ -54,7 +70,7 @@ public class SecurityConfig {
                 .usernameParameter("username")
                 .passwordParameter("password")
                 .defaultSuccessUrl("/dashboard", true)
-                .failureUrl("/login?error")
+                .failureHandler(this::loginFailed)
                 .permitAll())
 
             .logout(logout -> logout
@@ -64,6 +80,12 @@ public class SecurityConfig {
                 .addLogoutHandler(new HeaderWriterLogoutHandler(new ClearSiteDataHeaderWriter(
                         ClearSiteDataHeaderWriter.Directive.CACHE,
                         ClearSiteDataHeaderWriter.Directive.COOKIES ))))
+
+            // maximumSessions(-1) = unlimited sessions per person; it is only here to fill the registry.
+            .sessionManagement(session -> session
+                .maximumSessions(-1)
+                .sessionRegistry(sessionRegistry)
+                .expiredUrl("/login?ended"))
 
             .requestCache(cache -> cache.requestCache(new NullRequestCache()))
             .exceptionHandling(ex -> ex
@@ -80,6 +102,11 @@ public class SecurityConfig {
         return http.build();
     }
 
+
+    private void loginFailed(HttpServletRequest request, HttpServletResponse response,AuthenticationException ex) throws IOException {
+        String reason = ex instanceof LockedException ? "accountLocked" : "error";
+        response.sendRedirect(request.getContextPath() + "/login?" + reason);
+    }
 
     private void notSignedIn(HttpServletRequest request, HttpServletResponse response,AuthenticationException ex) throws IOException {
         boolean expired=request.getAttribute(IdleTimeoutFilter.IDLE_EXPIRED) != null;

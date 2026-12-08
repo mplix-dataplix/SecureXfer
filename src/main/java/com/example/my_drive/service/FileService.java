@@ -239,6 +239,25 @@ public class FileService {
         }
     }
 
+    /** Removes everything a user stored on disk. Best effort: a problem is logged, not thrown. */
+    public void deleteUserStorage(String userId) {
+        try {
+            Path dir = userDirectory(userId);
+            if (!Files.exists(dir)) return;
+            try (Stream<Path> paths = Files.walk(dir)) {
+                paths.sorted(Comparator.reverseOrder()).forEach(path -> {   // files before their folders
+                    try {
+                        Files.delete(path);
+                    } catch (IOException e) {
+                        log.warn("Could not remove {}", path, e);
+                    }
+                });
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            log.warn("Could not remove the storage of user {}", userId, e);
+        }
+    }
+
     /* ----------------------------------------------------------- browsing view */
 
     /** Walks up to the nearest folder that still exists; "" means the top level. */
@@ -299,13 +318,11 @@ public class FileService {
             }
         }
 
-        Comparator<DriveItem> newestFirst = Comparator
-        .comparing(DriveItem::getUploadTime, Comparator.nullsLast(Comparator.reverseOrder()))
-        .thenComparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);   // tie-break
-
+        Comparator<DriveItem> byName = Comparator.comparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);
+        folders.sort(byName);
+        files.sort(byName);
         List<DriveItem> items = new ArrayList<>(folders);
         items.addAll(files);
-        items.sort(newestFirst);
         return new DriveView(items, crumbs);
     }
 

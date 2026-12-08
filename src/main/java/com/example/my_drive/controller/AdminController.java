@@ -9,6 +9,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -91,10 +92,75 @@ public class AdminController {
 
     /* -------------------------------------------- Accounts > Display users */
 
-    /** Placeholder: the page exists so the menu link works; the list comes later. */
     @GetMapping("/accounts/users")
-    public String users() {
+    public String users(Authentication authentication, Model model) {
+        model.addAttribute("users", userService.listUsers(currentUserId(authentication)));
         return "admin-users";
+    }
+
+    @PostMapping("/accounts/users/{id}/lock")
+    public String lock(Authentication authentication, @PathVariable String id, RedirectAttributes redirect) {
+        return setLocked(authentication, id, true, redirect);
+    }
+
+    @PostMapping("/accounts/users/{id}/unlock")
+    public String unlock(Authentication authentication, @PathVariable String id, RedirectAttributes redirect) {
+        return setLocked(authentication, id, false, redirect);
+    }
+
+    @PostMapping("/accounts/users/{id}/delete")
+    public String delete(Authentication authentication, @PathVariable String id, RedirectAttributes redirect) {
+        User target = userService.findById(id);
+        String error = userService.deleteUser(currentUserId(authentication), id);
+        return backToUsers(redirect, error, "Deleted " + (target == null ? "account" : target.getUsername()) + ".");
+    }
+
+    @GetMapping("/accounts/users/{id}/edit")
+    public String editPage(Authentication authentication, @PathVariable String id,
+                           Model model, RedirectAttributes redirect) {
+        User target = userService.findById(id);
+        if (target == null || target.getUserId().equals(currentUserId(authentication))) {
+            return backToUsers(redirect, target == null ? "That account no longer exists."
+                    : "Use Profile management for your own account.", null);
+        }
+        showEditForm(model, target, target.getUsername(), target.getRole().name(), null);
+        return "admin-user-edit";
+    }
+
+    @PostMapping("/accounts/users/{id}/edit")
+    public String edit(Authentication authentication, @PathVariable String id,
+                       @RequestParam(defaultValue = "") String username,
+                       @RequestParam(defaultValue = "") String role,
+                       Model model, RedirectAttributes redirect) {
+        String error = userService.updateAccount(currentUserId(authentication), id, username, role);
+        if (error == null) {
+            return backToUsers(redirect, null, "Account updated.");
+        }
+        User target = userService.findById(id);
+        if (target == null) {
+            return backToUsers(redirect, error, null);
+        }
+        showEditForm(model, target, username, role, error);
+        return "admin-user-edit";
+    }
+
+    private String setLocked(Authentication authentication, String id, boolean locked, RedirectAttributes redirect) {
+        User target = userService.findById(id);
+        String error = userService.setLocked(currentUserId(authentication), id, locked);
+        String name = target == null ? "account" : target.getUsername();
+        return backToUsers(redirect, error, (locked ? "Locked " : "Unlocked ") + name + ".");
+    }
+
+    private static String backToUsers(RedirectAttributes redirect, String error, String notice) {
+        redirect.addFlashAttribute(error != null ? "error" : "notice", error != null ? error : notice);
+        return "redirect:/admin/accounts/users";
+    }
+
+    private static void showEditForm(Model model, User target, String username, String role, String error) {
+        model.addAttribute("target", target);
+        model.addAttribute("formUsername", username);
+        model.addAttribute("formRole", role);
+        if (error != null) model.addAttribute("error", error);
     }
 
     private String currentUserId(Authentication authentication) {
