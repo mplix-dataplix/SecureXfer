@@ -259,6 +259,9 @@ input[type="file"]::file-selector-button {
 .row-actions .icon-action { border-color: var(--primary); color: var(--primary); }
 .row-actions .icon-action.danger { border-color: var(--danger); color: var(--danger); }
 .row-actions .icon-action.danger:hover { background: var(--danger-bg); }
+/* Edit and Lock: normal colour, red while pressed. Lock stays red while the account is locked. */
+.row-actions .icon-action.toggle:active,
+.row-actions .icon-action.toggle.is-on { border-color: var(--danger); background: var(--danger-bg); color: var(--danger); }
 
 /* ================================================================ 7. Tables
    One table style for every list. The wrapper is a *container*: the table switches

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="en">
-<head th:replace="~{fragments/layout :: head('Display users')}"></head>
+<head th:replace="~{fragments/layout :: head('Profile configuration')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('accounts-users')}"></th:block>
 <main class="content">
     <div class="container">
-        <h1 class="page-title">Display users</h1>
+        <h1 class="page-title">Profile configuration</h1>
         <div th:if="${notice}" class="alert alert-success" role="status" th:text="${notice}">Done</div>
         <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
 
@@ -37,13 +37,13 @@
                             <td class="meta" data-label="Created" th:text="${row.createdText}">03 Dec 2026, 10:15</td>
                             <td class="cell-actions">
                                 <div class="row-actions" th:unless="${row.self}">
-                                    <a class="icon-action" th:href="@{|/admin/accounts/users/${row.id}/edit|}"
+                                    <a class="icon-action toggle" th:href="@{|/admin/accounts/users/${row.id}/edit|}"
                                        th:title="'Edit ' + ${row.username}" th:aria-label="'Edit ' + ${row.username}">
                                         <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
                                     </a>
 
                                     <form th:action="@{|/admin/accounts/users/${row.id}/${row.locked ? 'unlock' : 'lock'}|}" method="post">
-                                        <button type="submit" class="icon-action"
+                                        <button type="submit" class="icon-action toggle" th:classappend="${row.locked} ? 'is-on'"
                                                 th:title="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}"
                                                 th:aria-label="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}">
                                             <svg th:replace="~{fragments/layout :: icon(${row.locked} ? 'unlock' : 'lock')}"></svg>
