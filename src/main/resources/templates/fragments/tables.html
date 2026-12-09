@@ -3,7 +3,8 @@
 <body>
 
 <!--/* Icon + name (+ "Folder" badge) for a share row. Put inside a <td class="cell-name">. */-->
-<div th:fragment="shareName(share)" class="file-name-cell">
+<div th:fragment="shareName(share)" class="file-name-cell" th:classappend="${share.folder} ? 'is-folder'"
+     th:data-ext="${share.fileName.substring(share.fileName.lastIndexOf('.') + 1).toLowerCase()}">
     <svg th:replace="~{fragments/layout :: icon(${share.folder} ? 'folder' : 'file')}"></svg>
     <span class="name-text" th:text="${share.fileName}">report.pdf</span>
     <span th:if="${share.folder}" class="badge">Folder</span>

@@ -51,12 +51,12 @@
                                     </form>
 
                                     <button type="button" class="icon-action danger"
-                                            th:data-dialog-open="|del-${st.index}|"
+                                            command="show-modal" th:attr="commandfor=|del-${st.index}|"
                                             th:title="'Delete ' + ${row.username}" th:aria-label="'Delete ' + ${row.username}">
                                         <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
                                     </button>
 
-                                    <dialog class="dialog" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
+                                    <dialog class="dialog" closedby="any" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
                                         <form class="dialog-body" method="post" th:action="@{|/admin/accounts/users/${row.id}/delete|}">
                                             <h3 class="dialog-title" th:id="|del-${st.index}-title|">Delete this account?</h3>
                                             <p class="dialog-text">
@@ -64,7 +64,7 @@
                                                 and all of their files and shares will be removed. This can't be undone.
                                             </p>
                                             <div class="form-actions">
-                                                <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+                                                <button type="button" class="btn btn-ghost" command="close" th:attr="commandfor=|del-${st.index}|" autofocus>Cancel</button>
                                                 <button type="submit" class="btn btn-danger">Delete</button>
                                             </div>
                                         </form>

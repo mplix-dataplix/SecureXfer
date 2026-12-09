@@ -3,7 +3,7 @@
 <!--/*
     Shared fragments
       head(title)                         <head> for every page, including login and error
-      shell(active)                       top bar + sidebar + upload panel (signed-in pages)
+      shell(active)                       sidebar + top bar + upload panel (signed-in pages)
       icons / icon(name)                  SVG sprite and a one-line way to use it
       authBrand                           logo + name on login, register and error
       passwordInput(id, autocomplete, describedby)   password field with show/hide button
@@ -48,6 +48,11 @@
     <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
 </svg>
 
@@ -65,95 +70,150 @@
     </button>
 </div>
 
-<!--/* ------------------------------------------------------------ signed-in shell */-->
+<!--/* ------------------------------------------------------------ signed-in shell
+     A framed window: sidebar on the left (logo, menu, account), top bar with breadcrumb, search and shortcuts.
+     Everything is plain CSS (hidden checkboxes). On small screens the sidebar slides in from the Menu button.
+     The page's own <main class="content"> comes right after this fragment. */-->
 <th:block th:fragment="shell(active)">
     <svg th:replace="~{fragments/layout :: icons}"></svg>
 
-    <!--/* Drives the menu with CSS only; see "App shell" in app.css. */-->
     <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-label="Show or hide the menu">
+    <input type="checkbox" id="side-collapse" class="nav-toggle" aria-label="Collapse or expand the sidebar">
 
-    <header class="topbar">
-        <div class="topbar-left">
-            <label for="nav-toggle" class="btn btn-ghost menu-btn" title="Menu">
-                <svg th:replace="~{fragments/layout :: icon('menu')}"></svg>
-                <span>Menu</span>
-            </label>
+    <aside class="sidebar" aria-label="Sidebar">
+        <div class="side-head">
             <a class="brand-mark" th:href="@{/dashboard}">
                 <img class="brand-logo" th:src="@{/img/logo.png}" alt="">
                 <span>My Drive</span>
             </a>
-        </div>
-                <div class="user-menu">
-            <input type="checkbox" id="user-toggle" class="user-toggle" aria-label="Account menu">
-            <label for="user-toggle" class="btn btn-ghost user-btn" title="Account">
-                <svg th:replace="~{fragments/layout :: icon('user')}"></svg>
-                <span class="btn-text user-name" th:text="${username}">admin</span>
-                <svg th:replace="~{fragments/layout :: icon('chevron-down')}"></svg>
+            <label for="side-collapse" class="side-toggle side-toggle-desk" title="Collapse or expand the sidebar">
+                <svg th:replace="~{fragments/layout :: icon('panel')}"></svg>
             </label>
-            <label for="user-toggle" class="user-scrim"></label>
-            <div class="user-dropdown">
-                <a th:href="@{/profile}">
-                    <svg th:replace="~{fragments/layout :: icon('key')}"></svg>
-                    <span>Change Password</span>
-                </a>
-                <form th:action="@{/logout}" method="post">
-                    <button type="submit">
-                        <svg th:replace="~{fragments/layout :: icon('logout')}"></svg>
-                        <span>Logout</span>
-                    </button>
-                </form>
+            <label for="nav-toggle" class="side-toggle side-toggle-mob" title="Close the menu">
+                <svg th:replace="~{fragments/layout :: icon('x')}"></svg>
+            </label>
+        </div>
+
+        <nav class="side-scroll" aria-label="Main menu">
+            <p class="side-label">Main menu</p>
+
+            <a class="side-link" title="Dashboard" th:href="@{|${navBase}/dashboard|}" th:classappend="${active == 'dashboard'} ? 'active'" th:aria-current="${active == 'dashboard'} ? 'page'">
+                <svg th:replace="~{fragments/layout :: icon('grid')}"></svg>
+                <span class="lbl">Dashboard</span>
+            </a>
+            <a class="side-link" title="My Drive" th:href="@{|${navBase}/drive|}" th:classappend="${active == 'drive'} ? 'active'" th:aria-current="${active == 'drive'} ? 'page'">
+                <svg th:replace="~{fragments/layout :: icon('file')}"></svg>
+                <span class="lbl">My Drive</span>
+            </a>
+            <div class="side-sub" th:if="${active == 'drive'}" th:with="drive=${navBase} + '/drive'">
+                <a th:href="@{${drive}(path='in')}">in</a>
+                <a th:href="@{${drive}(path='out')}">out</a>
+                <a th:href="@{${drive}(path='auto')}">auto</a>
             </div>
+            <a class="side-link" title="Upload history" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
+                <svg th:replace="~{fragments/layout :: icon('upload')}"></svg>
+                <span class="lbl">Upload history</span>
+            </a>
+            <a class="side-link" title="Shared history" th:href="@{|${navBase}/shared|}" th:classappend="${active == 'shared'} ? 'active'" th:aria-current="${active == 'shared'} ? 'page'">
+                <svg th:replace="~{fragments/layout :: icon('share')}"></svg>
+                <span class="lbl">Shared history</span>
+            </a>
+            <a class="side-link" title="Share reports" th:if="${isAdmin}" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" th:aria-current="${active == 'share-reports'} ? 'page'">
+                <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
+                <span class="lbl">Share reports</span>
+            </a>
+
+            <th:block th:if="${isAdmin}">
+                <div class="side-divider"></div>
+                <p class="side-label">Accounts</p>
+                <a class="side-link" title="Add user" th:href="@{/admin/accounts}" th:classappend="${active == 'accounts-add'} ? 'active'" th:aria-current="${active == 'accounts-add'} ? 'page'">
+                    <svg th:replace="~{fragments/layout :: icon('users')}"></svg>
+                    <span class="lbl">Add user</span>
+                </a>
+                <a class="side-link" title="Reset password" th:href="@{/admin/accounts/reset-password}" th:classappend="${active == 'accounts-reset'} ? 'active'" th:aria-current="${active == 'accounts-reset'} ? 'page'">
+                    <svg th:replace="~{fragments/layout :: icon('key')}"></svg>
+                    <span class="lbl">Reset password</span>
+                </a>
+                <a class="side-link" title="Profile configuration" th:href="@{/admin/accounts/users}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
+                    <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
+                    <span class="lbl">Profile configuration</span>
+                </a>
+            </th:block>
+
+            <div class="side-divider"></div>
+            <p class="side-label">Settings</p>
+            <a class="side-link" title="Profile management" th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
+                <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
+                <span class="lbl">Profile management</span>
+            </a>
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="side-link logout" title="Logout">
+                    <svg th:replace="~{fragments/layout :: icon('logout')}"></svg>
+                    <span class="lbl">Logout</span>
+                </button>
+            </form>
+        </nav>
+
+        <a class="side-user" th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" title="Profile management">
+            <span class="avatar" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">A</span>
+            <span class="side-user-text">
+                <strong th:text="${username}">admin</strong>
+                <small th:text="${isAdmin} ? 'Admin' : 'User'">User</small>
+            </span>
+            <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg>
+        </a>
+    </aside>
+
+    <header class="topbar">
+        <div class="topbar-left">
+            <label for="nav-toggle" class="menu-btn" title="Menu">
+                <svg th:replace="~{fragments/layout :: icon('menu')}"></svg>
+                <span>Menu</span>
+            </label>
+            <nav class="crumbs" aria-label="Where you are">
+                <th:block th:unless="${active == 'dashboard'}">
+                    <a th:href="@{|${navBase}/dashboard|}">Dashboard</a>
+                    <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg>
+                </th:block>
+                <span class="crumb-current" aria-current="page" th:switch="${active}">
+                    <th:block th:case="'dashboard'">Dashboard</th:block>
+                    <th:block th:case="'drive'">My Drive</th:block>
+                    <th:block th:case="'uploads'">Upload history</th:block>
+                    <th:block th:case="'shared'">Shared history</th:block>
+                    <th:block th:case="'share-reports'">Share reports</th:block>
+                    <th:block th:case="'accounts-add'">Add user</th:block>
+                    <th:block th:case="'accounts-reset'">Reset password</th:block>
+                    <th:block th:case="'accounts-users'">Profile configuration</th:block>
+                    <th:block th:case="'profile'">Profile management</th:block>
+                    <th:block th:case="*">My Drive</th:block>
+                </span>
+            </nav>
+        </div>
+
+        <div class="topbar-right">
+            <label class="search" title="Filters the items listed on this page">
+                <svg th:replace="~{fragments/layout :: icon('search')}"></svg>
+                <input type="search" data-page-filter placeholder="Search..." autocomplete="off" spellcheck="false" aria-label="Search the items on this page">
+                
+            </label>
+            <nav class="seg" aria-label="Shortcuts">
+                <a th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" title="Upload history" aria-label="Upload history">
+                    <svg th:replace="~{fragments/layout :: icon('upload')}"></svg>
+                </a>
+                <a th:href="@{|${navBase}/shared|}" th:classappend="${active == 'shared'} ? 'active'" title="Shared history" aria-label="Shared history">
+                    <svg th:replace="~{fragments/layout :: icon('share')}"></svg>
+                </a>
+                <a th:if="${isAdmin}" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" title="Share reports" aria-label="Share reports">
+                    <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
+                </a>
+                <a th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" title="Profile management" aria-label="Profile management">
+                    <svg th:replace="~{fragments/layout :: icon('user')}"></svg>
+                </a>
+            </nav>
         </div>
     </header>
 
     <label for="nav-toggle" class="scrim"></label>
-
-    <nav class="sidebar" aria-label="Main menu">
-        <a th:href="@{|${navBase}/dashboard|}" th:classappend="${active == 'dashboard'} ? 'active'" th:aria-current="${active == 'dashboard'} ? 'page'">
-            <svg th:replace="~{fragments/layout :: icon('home')}"></svg>
-            <span>Dashboard</span>
-        </a>
-        <a th:href="@{|${navBase}/drive|}" th:classappend="${active == 'drive'} ? 'active'" th:aria-current="${active == 'drive'} ? 'page'">
-            <svg th:replace="~{fragments/layout :: icon('folder')}"></svg>
-            <span>My Drive</span>
-        </a>
-        <details class="nav-group" th:open="${active == 'uploads' or active == 'shared' or active == 'share-reports'}">
-            <summary>
-                <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
-                <span>Reports</span>
-                <span class="chev"><svg th:replace="~{fragments/layout :: icon('chevron-down')}"></svg></span>
-            </summary>
-            <a class="sub" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
-                <span>Upload history</span>
-            </a>
-            <a class="sub" th:href="@{|${navBase}/shared|}" th:classappend="${active == 'shared'} ? 'active'" th:aria-current="${active == 'shared'} ? 'page'">
-                <span>Shared history</span>
-            </a>
-            <a th:if="${isAdmin}" class="sub" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" th:aria-current="${active == 'share-reports'} ? 'page'">
-                <span>Share reports</span>
-            </a>
-        </details>
-        <details th:if="${isAdmin}" class="nav-group" th:open="${#strings.startsWith(active, 'accounts')}">
-            <summary>
-                <svg th:replace="~{fragments/layout :: icon('users')}"></svg>
-                <span>Accounts</span>
-                <span class="chev"><svg th:replace="~{fragments/layout :: icon('chevron-down')}"></svg></span>
-            </summary>
-            <a class="sub" th:href="@{/admin/accounts}" th:classappend="${active == 'accounts-add'} ? 'active'" th:aria-current="${active == 'accounts-add'} ? 'page'">
-                <span>Add user</span>
-            </a>
-            <a class="sub" th:href="@{/admin/accounts/reset-password}" th:classappend="${active == 'accounts-reset'} ? 'active'" th:aria-current="${active == 'accounts-reset'} ? 'page'">
-                <span>Reset password</span>
-            </a>
-            <a class="sub" th:href="@{/admin/accounts/users}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
-                <span>Profile configuration</span>
-            </a>
-        </details>
-        <a th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
-            <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
-            <span>Profile management</span>
-        </a>
-    </nav>
 
     <aside id="uploadPanel" class="upload-panel" hidden aria-live="polite" aria-label="Upload progress">
         <div class="upload-panel-head">

@@ -1,46 +1,46 @@
-/* Behaviour shared by every signed-in page:
-     1. confirm dialogs      2. menu (Escape closes it on small screens)
-     3. background uploads with a progress panel
-     4. staying on the page (soft navigation) while an upload is running */
+/* Behaviour for signed-in pages. The menu, account menu and confirm dialogs need no JavaScript
+   (hidden checkboxes and the dialog command attributes handle them). What remains:
+     1. "Per page" auto-submit      2. background uploads with a progress panel
+     3. staying on the page (soft navigation) while an upload is running
+     4. Upload File menu: start the upload as soon as files are chosen
+     5. top-bar search: filters the items listed on the current page (Ctrl/Cmd + K to focus) */
 (() => {
     'use strict';
 
     const $ = (id) => document.getElementById(id);
 
-    /* ---------------------------------------------------- 1. confirm dialogs */
-    document.addEventListener('click', (e) => {
-        const opener = e.target.closest('[data-dialog-open]');
-        if (opener) {
-            $(opener.dataset.dialogOpen)?.showModal();
-            return;
-        }
-        const closer = e.target.closest('[data-dialog-close]');
-        if (closer) {
-            closer.closest('dialog')?.close();
-            return;
-        }
-        // A click on the dimmed backdrop lands on the <dialog> element itself.
-        if (e.target instanceof HTMLDialogElement && e.target.open) e.target.close();
-    });
-
-    /* Selects marked data-autosubmit send their form as soon as the choice changes (e.g. "Per page"). */
     document.addEventListener('change', (e) => {
-        if (e.target.matches('select[data-autosubmit]')) e.target.form.submit();
+        if (e.target.matches('select[data-autosubmit]')) {
+            e.target.form.submit();
+        } else if (e.target.matches('input[type="file"][data-autoupload]')) {
+            // Upload File menu: choosing files or a folder starts the upload straight away.
+            const input = e.target;
+            const form = input.form;
+            input.blur();                                   // lets the menu close
+            if (input.files.length && form) form.requestSubmit();
+        }
     });
 
-    /* ----------------------------------------------------------- 2. menu */
-    const narrowScreen = matchMedia('(max-width: 1099.98px)');   // same breakpoint as app.css
+    /* ------------------------------------------------ 5. top-bar search */
+    document.addEventListener('input', (e) => {
+        if (!e.target.matches('input[data-page-filter]')) return;
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('main.content .data-table tbody tr, main.content .hub-card').forEach((el) => {
+            if (el.querySelector('.table-empty')) return;
+            el.hidden = q !== '' && !el.textContent.toLowerCase().includes(q);
+        });
+    });
     document.addEventListener('keydown', (e) => {
-        const toggle = $('nav-toggle');
-        if (e.key === 'Escape' && toggle?.checked && narrowScreen.matches && !document.querySelector('dialog[open]')) {
-            toggle.checked = false;
+        if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+            const box = document.querySelector('input[data-page-filter]');
+            if (box) { e.preventDefault(); box.focus(); box.select(); }
         }
     });
 
     const panel = $('uploadPanel');
     if (!panel) return;            // login, register and error pages have no upload panel
 
-    /* ----------------------------------------------------------- 3. uploads */
+    /* ----------------------------------------------------------- 2. uploads */
     const csrfMeta = (name) => document.querySelector(`meta[name="${name}"]`)?.content ?? '';
     const CSRF = { header: csrfMeta('csrf-header'), token: csrfMeta('csrf-token') };
     const ui = {
@@ -69,8 +69,10 @@
         if (s < 3600) return `${Math.ceil(s / 60)} min`;
         return `${Math.floor(s / 3600)} h ${Math.ceil((s % 3600) / 60)} min`;
     };
-    const uuid = () => '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
-        (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
+    const uuid = () => crypto.randomUUID
+        ? crypto.randomUUID()
+        : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+            (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
     const setCloseLabel = (text) => {
         ui.close.title = text;
         ui.close.setAttribute('aria-label', text);
@@ -212,7 +214,7 @@
         if (running) { e.preventDefault(); e.returnValue = ''; }
     });
 
-    /* ------------------------------- 4. stay on the page while uploading */
+    /* ------------------------------- 3. stay on the page while uploading */
 
     /** Fetch a page and swap in its content and menu, so the upload keeps running. */
     async function show(url, init, push) {
@@ -226,13 +228,16 @@
         if (id !== navId) return;
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
         const main = doc.querySelector('main.content');
-        const side = doc.querySelector('nav.sidebar');
+        const side = doc.querySelector('header.topbar');
+        const nav = doc.querySelector('aside.sidebar');
         if (!res.ok || !main || !side) {          // login page, error page...: do a normal navigation
             location.assign(init?.method === 'POST' && !res.redirected ? location.href : res.url);
             return;
         }
         document.querySelector('main.content').replaceWith(main);
-        document.querySelector('nav.sidebar').replaceWith(side);
+        document.querySelector('header.topbar').replaceWith(side);
+        const oldNav = document.querySelector('aside.sidebar');
+        if (nav && oldNav) oldNav.replaceWith(nav);
         document.title = doc.title;
         const toggle = $('nav-toggle');
         if (toggle) toggle.checked = false;
@@ -246,6 +251,8 @@
         const choosing = Array.from(document.querySelectorAll('form[data-upload] input[type="file"]'))
             .some((input) => input.files.length);
         if (choosing) return;
+        const search = document.querySelector('input[data-page-filter]');
+        if (search && (search.value || document.activeElement === search)) return;   // keep the filtered view steady
         lastRefresh = Date.now();
         show(location.href, undefined, false);
     }

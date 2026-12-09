@@ -7,10 +7,33 @@
     <div class="container">
         <h1 class="page-title">Hello, <span th:text="${username}">user</span></h1>
 
-        <section class="card">
-            <p>You will be signed out after <strong th:text="${timeoutMinutes}">5</strong> minutes of inactivity.</p>
-            <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
+        <section class="card hero">
+            <div class="hero-copy">
+                <p>You will be signed out after <strong th:text="${timeoutMinutes}">5</strong> minutes of inactivity.</p>
+                <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+                <span class="folder-art"><b></b><i></i></span>
+                <span class="folder-art brass"><b></b><i></i></span>
+                <span class="folder-art deep"><b></b><i></i></span>
+            </div>
         </section>
+
+        <h2 class="section-title">Jump to</h2>
+        <nav class="quick-grid" aria-label="Quick links">
+            <a class="quick-tile" th:href="@{|${navBase}/uploads|}">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('upload')}"></svg></span>
+                <span>Upload history</span>
+            </a>
+            <a class="quick-tile" th:href="@{|${navBase}/shared|}">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('share')}"></svg></span>
+                <span>Shared history</span>
+            </a>
+            <a class="quick-tile" th:href="@{/profile}">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
+                <span>Profile management</span>
+            </a>
+        </nav>
     </div>
 </main>
 </body>
