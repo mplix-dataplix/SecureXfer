@@ -10,9 +10,9 @@
         <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
         <div th:if="${param.uploadError}" class="alert alert-error" role="alert">The upload was too large or had too many files. Try fewer or smaller files.</div>
 
-        <!--/* Uploads are not offered inside the virtual "out" folder. shell.js sends these forms
-             with XHR (data-upload-url); the plain action is the fallback when JavaScript is off. */-->
-        <div class="upload-grid" th:unless="${inOut}">
+        <!--/* Uploads work everywhere. On the top level they are saved next to in, out and auto.
+             shell.js sends these forms with XHR (data-upload-url); the plain action is the fallback when JavaScript is off. */-->
+        <div class="upload-grid">
             <section class="card">
                 <div class="card-title">
                     <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('upload')}"></svg></span>
@@ -62,8 +62,7 @@
                 </ol>
             </nav>
 
-            <!--/* Your own files and folders */-->
-            <div class="table-wrap" th:unless="${inOut}">
+            <div class="table-wrap">
                 <table class="data-table">
                     <thead>
                         <tr>
@@ -138,42 +137,6 @@
                         <tr th:if="${#lists.isEmpty(items)}">
                             <td colspan="6" class="table-empty"
                                 th:text="${current.isEmpty()} ? 'No files uploaded yet.' : 'This folder is empty.'">No files uploaded yet.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <!--/* The virtual "out" folder: what other people shared with me */-->
-            <div class="table-wrap" th:if="${inOut}">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th>Size</th>
-                            <th>Shared by</th>
-                            <th>Shared on</th>
-                            <th class="col-actions">Download</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="share : ${outItems}">
-                            <td class="cell-name"><div th:replace="~{fragments/tables :: shareName(${share})}"></div></td>
-                            <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
-                            <td data-label="Shared by"><strong th:text="${share.username}">alice</strong></td>
-                            <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
-                            <td class="cell-actions">
-                                <div class="row-actions">
-                                    <a data-hard class="icon-action"
-                                       th:href="${share.folder} ? @{|${drive}/out/download-folder/${share.shareId}|} : @{|${drive}/out/download/${share.shareId}|}"
-                                       th:title="${share.folder} ? 'Download ' + ${share.fileName} + ' as zip' : 'Download ' + ${share.fileName}"
-                                       th:aria-label="'Download ' + ${share.fileName}">
-                                        <svg th:replace="~{fragments/layout :: icon(${share.folder} ? 'archive' : 'download')}"></svg>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr th:if="${#lists.isEmpty(outItems)}">
-                            <td colspan="5" class="table-empty">Nothing has been shared with you yet.</td>
                         </tr>
                     </tbody>
                 </table>

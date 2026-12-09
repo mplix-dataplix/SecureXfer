@@ -69,6 +69,10 @@ public class FileDAO {
                         + "where user_id = ? and left(file_path, ?) = ?",
                 newPrefix, len + 1, userId, len, oldPrefix);
     }
+
+        public int deleteByUserIdAndFilePath(String userId, String filePath) {
+        return jdbcTemplate.update("delete from files where user_id = ? and file_path = ?", userId, filePath);
+    }
     
     public List<FileUpload> findByFolderIdAndUserId(String folderId, String userId) {
         return jdbcTemplate.query(

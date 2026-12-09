@@ -1,7 +1,6 @@
 package com.example.my_drive.service;
 
 import com.example.my_drive.dao.ShareDAO;
-import com.example.my_drive.model.ShareItem;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,8 +14,8 @@ import java.util.concurrent.Executors;
 
 /**
  * Finishes shares in the background, one at a time, in the order they were requested.
- * A new share is saved as QUEUED; when its turn comes it becomes SHARED (or FAILED).
- * Only SHARED items can be opened or downloaded by the recipient.
+ * A new share is saved as QUEUED; when its turn comes the file or folder is copied into the
+ * recipient's out folder and the share becomes SHARED (or FAILED if the copy could not be made).
  */
 @Component
 public class ShareQueue {
@@ -59,14 +58,11 @@ public class ShareQueue {
         try {
             if (delayMillis > 0) Thread.sleep(delayMillis);
 
-            ShareItem share = shareDAO.findRef(shareId);
-            if (share == null) return;          // removed meanwhile (file, folder or account deleted)
+            ShareDAO.CopyJob job = shareDAO.findCopyJob(shareId);
+            if (job == null) return;            // removed meanwhile (file, folder or account deleted)
 
-            // A folder must still exist and still be the owner's. A file share is guaranteed by the
-            // database: its row disappears together with the file.
-            if (share.isFolder()) {
-                fileService.prepareFolderZip(share.getOwnerId(), share.getFolderKey());
-            }
+            // Copies the item into the recipient's out folder; throws if it can't, and leaves nothing behind.
+            fileService.copyToOut(job.ownerId(), job.recipientId(), job.uploadId(), job.folderKey());
             shareDAO.markShared(shareId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();     // shutting down: it stays QUEUED and resumes on restart

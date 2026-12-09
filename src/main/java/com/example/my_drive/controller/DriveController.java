@@ -1,6 +1,5 @@
 package com.example.my_drive.controller;
 
-import com.example.my_drive.model.Crumb;
 import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.User;
@@ -32,7 +31,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -41,7 +39,6 @@ import java.util.Map;
 public class DriveController {
 
     private static final Logger log = LoggerFactory.getLogger(DriveController.class);
-    private static final String OUT = "out";
     private final FileService fileService;
     private final UserService userService;
     private final ShareService shareService;
@@ -54,21 +51,11 @@ public class DriveController {
 
     /* ------------------------------------------------------------------ browse */
 
-        @GetMapping
+    @GetMapping
     public String drive(Authentication authentication, HttpServletRequest request,
                         @RequestParam(defaultValue = "") String path,
                         Model model, RedirectAttributes redirect) {
         String userId = userId(authentication);
-
-        if (OUT.equals(path)) {                       // the virtual "out" folder: items shared with me
-            model.addAttribute("inOut", true);
-            model.addAttribute("outItems", shareService.getReceived(userId));
-            model.addAttribute("items", List.of());
-            model.addAttribute("crumbs", List.of(new Crumb("My files", ""), new Crumb(OUT, OUT)));
-            model.addAttribute("locationName", OUT);
-            model.addAttribute("current", OUT);
-            return "drive";
-        }
 
         String shown;
         try {
@@ -81,32 +68,15 @@ public class DriveController {
         }
 
         DriveView view = fileService.getView(userId, shown);
-        List<DriveItem> items = new ArrayList<>(view.getItems());
-        if (shown.isEmpty()) {
-            items.add(Math.min(1, items.size()), outFolder(shareService.getReceived(userId).size()));
-        }
-        model.addAttribute("inOut", false);
-        model.addAttribute("items", items);
+        model.addAttribute("items", view.getItems());
         model.addAttribute("crumbs", view.getCrumbs());
         model.addAttribute("locationName", view.getLocationName());
         model.addAttribute("current", shown);
         return "drive";
     }
 
-    private static DriveItem outFolder(int count) {
-        DriveItem item = new DriveItem();
-        item.setSystem(true);
-        item.setFolder(true);
-        item.setName(OUT);
-        item.setPath(OUT);
-        item.setFileCount(count);
-        item.setSizeText("-");
-        item.setTypeText("Folder");
-        item.setUploadedText("-");
-        item.setIpAddress("-");
-        return item;
-    }
-        @GetMapping("/share")
+
+    @GetMapping("/share")
     public String sharePage(Authentication authentication, HttpServletRequest request,
                             @RequestParam(required = false) Long file,
                             @RequestParam(required = false) String folder,
@@ -124,35 +94,6 @@ public class DriveController {
         return "share";
     }
 
-        /* ---------------------------------------------------- downloads from "out" */
-
-    @GetMapping("/out/download/{shareId}")
-    public ResponseEntity<Resource> downloadShared(Authentication authentication, @PathVariable long shareId) {
-        try {
-            FileService.Download file = shareService.downloadShared(shareId, userId(authentication));
-            return ResponseEntity.ok()
-                    .contentType(mediaTypeOf(file.contentType()))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, attachment(file.fileName()))
-                    .body(file.resource());
-        } catch (IOException e) {
-            return ResponseEntity.notFound().build();
-        }
-    }
-
-    @GetMapping("/out/download-folder/{shareId}")
-    public void downloadSharedFolder(Authentication authentication, @PathVariable long shareId,
-                                     HttpServletResponse response) throws IOException {
-        ShareService.SharedZip shared;
-        try {
-            shared = shareService.prepareSharedZip(shareId, userId(authentication));
-        } catch (IOException e) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-            return;
-        }
-        response.setContentType("application/zip");
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, attachment(shared.zip().zipName() + ".zip"));
-        fileService.writeZip(shared.zip(), shared.ownerId(), response.getOutputStream());
-    }
     @PostMapping("/share")
     public String share(Authentication authentication, HttpServletRequest request,
                         @RequestParam(required = false) Long file,

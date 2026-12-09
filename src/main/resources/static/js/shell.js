@@ -88,7 +88,8 @@
         if (!files.length) return;
         const parentKey = form.querySelector('input[name="parentKey"]')?.value ?? '';
         const isFolder = input.hasAttribute('webkitdirectory');
-        const folderId = isFolder && !parentKey ? uuid() : '';   // one id ties a new top-level folder's files together
+        const atTop = !parentKey || /^(in|out|auto)\/?$/.test(parentKey);   // not inside an existing folder
+        const folderId = isFolder && atTop ? uuid() : '';   // one id ties a new top-level folder's files together
         if (!batch || batch.finished) batch = newBatch();
         for (const file of files) {
             queue.push({

@@ -265,4 +265,20 @@ private static String likePattern(String text) {
     public int deleteByIdAndOwner(long shareId, String ownerId) {
         return jdbcTemplate.update("delete from shares where share_id = ? and owner_id = ?", shareId, ownerId);
     }
+
+        /** Everything the copy into the recipient's out folder needs. */
+    public record CopyJob(String ownerId, String recipientId, Long uploadId, String folderKey) { }
+
+    public CopyJob findCopyJob(long shareId) {
+        List<CopyJob> found = jdbcTemplate.query(
+                "select owner_id, recipient_id, upload_id, folder_key from shares where share_id = ?",
+                (rs, rowNum) -> {
+                    long upload = rs.getLong("upload_id");
+                    Long uploadId = rs.wasNull() ? null : upload;
+                    return new CopyJob(rs.getString("owner_id"), rs.getString("recipient_id"),
+                            uploadId, rs.getString("folder_key"));
+                },
+                shareId);
+        return found.isEmpty() ? null : found.get(0);
+    }
 }
