@@ -12,6 +12,7 @@ import org.springframework.jdbc.support.KeyHolder;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.util.Collections;
 import java.util.List;
 
 @Repository
@@ -47,8 +48,8 @@ public class ShareDAO {
     }
 
 
-/** withinSeconds: only shares from the last N seconds (the "Time" filter); null = any time. */
-public record HistoryFilter(LocalDateTime from, LocalDateTime toExclusive, String person, Long withinSeconds) { }
+public record HistoryFilter(LocalDateTime from, LocalDateTime toExclusive, String person, Long withinSeconds, List<Long> ids,
+                            String sort, String dir) { }
 
 public int countReceived(String userId, HistoryFilter f) {
     return count("recipient_id", "owner_id", userId, f);
@@ -80,7 +81,7 @@ private List<ShareItem> findPage(String me, String other, String userId, History
             + "from shares s left join files f on f.upload_id = s.upload_id "
             + "join users u on u.user_id = s." + other
             + where(me, userId, f, args)
-            + " order by s.shared_at desc, s.share_id desc limit ? offset ?";
+            + orderBy(f, false) + " limit ? offset ?";
     args.add(limit);
     args.add(offset);
     return jdbcTemplate.query(sql, LIST_MAPPER, args.toArray());
@@ -90,6 +91,7 @@ private static String where(String me, String userId, HistoryFilter f, List<Obje
     StringBuilder w = new StringBuilder(" where s." + me + " = ?");
     args.add(userId);
     addDateRange(w, f, args);
+    addIds(w, f, args);
     if (f.person() != null && !f.person().isBlank()) {
         w.append(" and lower(u.username) like ? escape '!'");
         args.add(likePattern(f.person()));
@@ -113,6 +115,30 @@ private static void addDateRange(StringBuilder w, HistoryFilter f, List<Object> 
         w.append(" and s.shared_at >= date_sub(now(), interval ? second)");
         args.add(f.withinSeconds());
     }
+}
+
+
+private static String orderBy(HistoryFilter f, boolean report) {
+    String dir = "asc".equals(f.dir()) ? "asc" : "desc";
+    String col = switch (f.sort() == null ? "" : f.sort()) {
+        case "date"      -> "s.shared_at";
+        case "name"      -> "lower(s.item_name)";
+        case "size"      -> "coalesce(f.file_size, 0)";      // folders count as 0
+        case "status"    -> "s.status";                      // FAILED < QUEUED < SHARED, same as the labels
+        case "person"    -> report ? null : "lower(u.username)";
+        case "owner"     -> report ? "lower(ou.username)" : null;
+        case "recipient" -> report ? "lower(ru.username)" : null;
+        default          -> null;
+    };
+    if (col == null) return " order by s.shared_at desc, s.share_id desc";
+    String tie = "s.shared_at".equals(col) ? "" : ", s.shared_at desc";
+    return " order by " + col + " " + dir + tie + ", s.share_id " + dir;
+}
+
+private static void addIds(StringBuilder w, HistoryFilter f, List<Object> args) {
+    if (f.ids() == null || f.ids().isEmpty()) return;
+    w.append(" and s.share_id in (").append(String.join(",", Collections.nCopies(f.ids().size(), "?"))).append(")");
+    args.addAll(f.ids());
 }
 
 /** "contains" pattern for LIKE ... ESCAPE '!', with the user's own % and _ made literal. */
@@ -153,7 +179,7 @@ private static String likePattern(String text) {
         String sql = "select s.share_id, s.kind, s.item_name, s.status, f.file_size, s.shared_at, "
                 + "ou.username as owner_name, ru.username as recipient_name"
                 + REPORT_FROM + reportWhere(f, args)
-                + " order by s.shared_at desc, s.share_id desc limit ? offset ?";
+                + orderBy(f, true) + " limit ? offset ?";
         args.add(limit);
         args.add(offset);
         return jdbcTemplate.query(sql, REPORT_MAPPER, args.toArray());
@@ -162,6 +188,7 @@ private static String likePattern(String text) {
     private static String reportWhere(HistoryFilter f, List<Object> args) {
         StringBuilder w = new StringBuilder(" where 1 = 1");
         addDateRange(w, f, args);
+        addIds(w, f, args);
         if (f.person() != null && !f.person().isBlank()) {
             w.append(" and (lower(ou.username) like ? escape '!' or lower(ru.username) like ? escape '!')");
             String pattern = likePattern(f.person());

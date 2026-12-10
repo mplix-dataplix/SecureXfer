@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+    <header th:fragment="head(heading, subtitle, action)" class="panel-head">
+    <form id="selectForm" method="get" th:action="@{|${action}/export|}" hidden>
+        <input type="hidden" name="sort" th:value="${sort}">
+        <input type="hidden" name="dir" th:value="${dir}">
+    </form>
+    <div class="panel-titles">
+        <h1 class="panel-title">
+            <span th:text="${heading}">Upload history</span>
+            <span class="total-chip"><strong th:text="${pg.totalItems}">0</strong> Total</span>
+        </h1>
+        <p class="panel-sub" th:text="${subtitle}">Everything you have shared.</p>
+    </div>
+    <div class="panel-actions">
+        
+        <button type="submit" form="selectForm" class="btn btn-ghost export-selected">
+            <svg th:replace="~{fragments/layout :: icon('download')}"></svg>
+            Export selected
+        </button>
+        <a class="btn btn-primary"
+           th:href="@{|${action}/export|(from=${from}, to=${to}, person=${person}, within=${within}, sort=${sort}, dir=${dir})}">
+            <svg th:replace="~{fragments/layout :: icon('download')}"></svg>
+            Export CSV
+        </a>
+    </div>
+</header>
+
+<!--/* Filters: GET form, so every filter stays in the URL. Time and Per page submit on change (shell.js). */-->
+<form th:fragment="filters(action, personLabel, personPlaceholder, report)"
+      th:action="@{${action}}" method="get" class="panel-filters">
+    <div class="filter-field filter-window">
+        <label for="f-within">Time</label>
+        <select id="f-within" class="form-control" name="within" data-autosubmit>
+            <option value="" th:selected="${within == null or within.isEmpty()}">Any time</option>
+            <option value="1h"  th:selected="${within == '1h'}">Last hour</option>
+            <option value="6h"  th:selected="${within == '6h'}">Last 6 hours</option>
+            <option value="1d"  th:selected="${within == '1d'}">Last 24 hours</option>
+            <option value="7d"  th:selected="${within == '7d'}">Last 7 days</option>
+            <option value="30d" th:selected="${within == '30d'}">Last 30 days</option>
+        </select>
+    </div>
+    <div class="filter-field filter-date">
+        <label for="f-from">Start date</label>
+        <input id="f-from" class="form-control" type="date" name="from" th:value="${from}">
+    </div>
+    <div class="filter-field filter-date">
+        <label for="f-to">End date</label>
+        <input id="f-to" class="form-control" type="date" name="to" th:value="${to}">
+    </div>
+    <div class="filter-field filter-person">
+        <label for="f-person" th:text="${personLabel}">Shared by</label>
+        <input id="f-person" class="form-control" type="text" name="person" maxlength="100"
+               th:value="${person}" th:placeholder="${personPlaceholder}">
+    </div>
+    <div class="filter-field filter-size">
+        <label for="f-size">Per page</label>
+        <select id="f-size" class="form-control" name="size" data-autosubmit>
+            <option th:each="s : ${pageSizes}" th:value="${s}" th:text="${s}"
+                    th:selected="${s == pg.size}">5</option>
+        </select>
+    </div>
+
+    <div class="filter-field filter-sortsel">
+        <label for="f-sort">Sort by</label>
+        <select id="f-sort" class="form-control" name="sort" data-autosubmit>
+            <option value="date"   th:selected="${sort == 'date'}">Shared on</option>
+            <option value="name"   th:selected="${sort == 'name'}">Name</option>
+            <option value="size"   th:selected="${sort == 'size'}">Size</option>
+            <th:block th:if="${report}">
+                <option value="owner"     th:selected="${sort == 'owner'}">Shared by</option>
+                <option value="recipient" th:selected="${sort == 'recipient'}">Shared with</option>
+            </th:block>
+            <option th:unless="${report}" value="person" th:selected="${sort == 'person'}" th:text="${personLabel}">Shared with</option>
+            <option value="status" th:selected="${sort == 'status'}">Status</option>
+        </select>
+    </div>
+    <div class="filter-field filter-sortsel">
+        <label for="f-dir">Order</label>
+        <select id="f-dir" class="form-control" name="dir" data-autosubmit>
+            <option value="asc"  th:selected="${dir == 'asc'}">Ascending</option>
+            <option value="desc" th:selected="${dir == 'desc'}">Descending</option>
+        </select>
+    </div>
+    <div class="filter-actions">
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a class="btn btn-ghost" th:href="@{${action}}">Clear</a>
+    </div>
+</form>
+
+<th th:fragment="sortTh(label, key, action)" scope="col"
+    th:attr="aria-sort=${sort == key ? (dir == 'asc' ? 'ascending' : 'descending') : 'none'}">
+    <a class="th-sort" th:classappend="${sort == key} ? 'on'"
+       th:href="@{${action}(sort=${key}, dir=${sort == key and dir == 'asc' ? 'desc' : 'asc'}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within})}">
+        <span th:text="${label}">Size</span>
+        <svg class="sort-ico" viewBox="0 0 10 14" aria-hidden="true"><path class="up" d="M5 1 9 6H1z"/><path class="dn" d="M5 13 1 8h8z"/></svg>
+    </a>
+</th>
+
+<div th:fragment="fileCell(share)" class="fc" th:classappend="${share.folder} ? 'is-folder'"
+     th:data-ext="${share.fileName.substring(share.fileName.lastIndexOf('.') + 1).toLowerCase()}">
+    <span class="fc-ico"><svg th:replace="~{fragments/layout :: icon(${share.folder} ? 'folder' : 'file')}"></svg></span>
+    <span class="fc-name" th:text="${share.fileName}">report.pdf</span>
+    <span th:if="${share.folder}" class="badge">Folder</span>
+</div>
+
+<!--/* Initial in a circle + name. */-->
+<span th:fragment="who(name)" class="who">
+    <strong th:text="${name}">bob</strong>
+</span>
+
+<!--/* Queued / Shared / Failed pill. */-->
+<span th:fragment="status(share)" class="pill" th:text="${share.statusText}"
+      th:classappend="${share.status == 'QUEUED'} ? 'warn' : (${share.status == 'FAILED'} ? 'danger' : 'ok')">Shared</span>
+
+<div th:fragment="historyTable(rows, personLabel, empty, action)" class="list-wrap">
+    <table class="list-table">
+        <thead>
+            <tr>
+                <th class="lt-pick" scope="col"><span class="sr-only">Select</span></th>
+                <th class="lt-sl" scope="col">SL No</th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Name', 'name', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Size', 'size', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh(${personLabel}, 'person', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Shared on', 'date', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Status', 'status', ${action})}"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="share, st : ${rows}">
+                <td class="lt-pick"><input type="checkbox" class="pick pick-row" name="ids" form="selectForm" th:value="${share.shareId}" aria-label="Select this row"></td>
+                <td class="lt-sl meta" th:text="${st.count}">1</td>
+                <td class="lt-name"><div th:replace="~{fragments/sharelist :: fileCell(${share})}"></div></td>
+                <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
+                <td th:attr="data-label=${personLabel}"><span th:replace="~{fragments/sharelist :: who(${share.username})}"></span></td>
+                <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+                <td data-label="Status"><span th:replace="~{fragments/sharelist :: status(${share})}"></span></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}">
+                <td colspan="7" class="table-empty" th:text="${empty}">Nothing here yet.</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!--/* Admin report: every share, with both people. No download links. */-->
+<div th:fragment="reportTable(rows, empty, action)" class="list-wrap">
+    <table class="list-table">
+        <thead>
+            <tr>
+                <th class="lt-pick" scope="col"><span class="sr-only">Select</span></th>
+                <th class="lt-sl" scope="col">SL No</th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Name', 'name', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Size', 'size', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Shared by', 'owner', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Shared with', 'recipient', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Shared on', 'date', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Status', 'status', ${action})}"></th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="share, st : ${rows}">
+                <td class="lt-pick"><input type="checkbox" class="pick pick-row" name="ids" form="selectForm" th:value="${share.shareId}" aria-label="Select this row"></td>
+                <td class="lt-sl meta" th:text="${st.count}">1</td>
+                <td class="lt-name"><div th:replace="~{fragments/sharelist :: fileCell(${share})}"></div></td>
+                <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
+                <td data-label="Shared by"><span th:replace="~{fragments/sharelist :: who(${share.ownerName})}"></span></td>
+                <td data-label="Shared with"><span th:replace="~{fragments/sharelist :: who(${share.recipientName})}"></span></td>
+                <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+                <td data-label="Status"><span th:replace="~{fragments/sharelist :: status(${share})}"></span></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(rows)}">
+                <td colspan="8" class="table-empty" th:text="${empty}">Nothing here yet.</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+
+<nav th:fragment="pager(action)" class="panel-foot" aria-label="Pages">
+    <div class="pg-links" th:if="${pg.totalPages > 1}">
+        <a class="pg-step" rel="prev" th:if="${pg.hasPrev}"
+           th:href="@{${action}(page=${pg.page - 1}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within}, sort=${sort}, dir=${dir})}">
+            <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg>Previous</a>
+        <span class="pg-step disabled" th:unless="${pg.hasPrev}">
+            <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg>Previous</span>
+
+        <th:block th:each="p : ${#numbers.sequence(1, pg.totalPages)}">
+            <span th:if="${p == pg.page}" class="pg-num current" aria-current="page" th:text="${p}">1</span>
+            <a th:if="${p != pg.page and (p == 1 or p == pg.totalPages or (p ge (pg.page - 1) and p le (pg.page + 1)) or (p == 2 and pg.page == 4) or (p == pg.totalPages - 1 and pg.page == pg.totalPages - 3))}"
+               class="pg-num" th:text="${p}"
+               th:href="@{${action}(page=${p}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within}, sort=${sort}, dir=${dir})}">2</a>
+            <span th:if="${(p == pg.page - 2 and p gt 2) or (p == pg.page + 2 and p lt (pg.totalPages - 1))}"
+                  class="pg-gap" aria-hidden="true">&hellip;</span>
+        </th:block>
+
+        <a class="pg-step" rel="next" th:if="${pg.hasNext}"
+           th:href="@{${action}(page=${pg.page + 1}, size=${pg.size}, from=${from}, to=${to}, person=${person}, within=${within}, sort=${sort}, dir=${dir})}">Next
+            <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></a>
+        <span class="pg-step disabled" th:unless="${pg.hasNext}">Next
+            <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
+    </div>
+    <span class="pg-info">
+        Showing <strong th:text="${pg.from}">1</strong>&ndash;<strong th:text="${pg.to}">5</strong>
+        of <strong th:text="${pg.totalItems}">0</strong> results
+    </span>
+</nav>
+</body>
+</html>

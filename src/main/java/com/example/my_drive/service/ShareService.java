@@ -13,6 +13,7 @@ import com.example.my_drive.model.HistoryPage;
 import java.time.LocalDate;
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 public class ShareService {
@@ -157,8 +158,8 @@ public class ShareService {
 
 
     public HistoryPage<ShareItem> getReceivedPage(String userId, LocalDate from, LocalDate to,
-                                                String sender, String within, int page, int size) {
-        HistoryFilter f = filter(from, to, sender, within);
+                                                String sender, String within, String sort, String dir, int page, int size) {
+        HistoryFilter f = filter(from, to, sender, within, null, sort, dir);
         int sz = safeSize(size);
         int total = shareDAO.countReceived(userId, f);
         int totalPages = totalPages(total, sz);
@@ -168,8 +169,8 @@ public class ShareService {
     }
 
     public HistoryPage<ShareItem> getSentPage(String userId, LocalDate from, LocalDate to,
-                                            String recipient, String within, int page, int size) {
-        HistoryFilter f = filter(from, to, recipient, within);
+                                            String recipient, String within, String sort, String dir, int page, int size) {
+        HistoryFilter f = filter(from, to, recipient, within, null, sort, dir);
         int sz = safeSize(size);
         int total = shareDAO.countSent(userId, f);
         int totalPages = totalPages(total, sz);
@@ -179,8 +180,8 @@ public class ShareService {
     }
 
     /** Admin report: every share on the system (names and times only), newest first. */
-    public HistoryPage<ShareItem> getReportPage(LocalDate from, LocalDate to, String person, String within, int page, int size) {
-        HistoryFilter f = filter(from, to, person, within);
+    public HistoryPage<ShareItem> getReportPage(LocalDate from, LocalDate to, String person, String within, String sort, String dir, int page, int size) {
+        HistoryFilter f = filter(from, to, person, within, null, sort, dir);
         int sz = safeSize(size);
         int total = shareDAO.countAll(f);
         int totalPages = totalPages(total, sz);
@@ -188,7 +189,7 @@ public class ShareService {
         return new HistoryPage<>(format(shareDAO.findAllPage(f, sz, (p - 1) * sz)), p, sz, total, totalPages);
     }
 
-    private static HistoryFilter filter(LocalDate from, LocalDate to, String person, String within) {
+    private static HistoryFilter filter(LocalDate from, LocalDate to, String person, String within, List<Long> ids, String sort, String dir) {
         if (from != null && to != null && from.isAfter(to)) {   // user typed them backwards
             LocalDate t = from; from = to; to = t;
         }
@@ -196,7 +197,26 @@ public class ShareService {
                 from == null ? null : from.atStartOfDay(),
                 to == null ? null : to.plusDays(1).atStartOfDay(),   // end date is inclusive
                 person,
-                withinSeconds(within));
+                withinSeconds(within),
+                cleanIds(ids),
+                sortKey(sort),
+                sortDir(dir));
+    }
+
+    
+    private static List<Long> cleanIds(List<Long> ids) {
+        if (ids == null) return null;
+        List<Long> clean = ids.stream().filter(Objects::nonNull).distinct().limit(1_000).toList();
+        return clean.isEmpty() ? null : clean;
+    }
+
+    
+    public static String sortKey(String sort) {
+        return sort == null || sort.isBlank() ? "date" : sort.trim().toLowerCase();
+    }
+
+    public static String sortDir(String dir) {
+        return "asc".equalsIgnoreCase(dir) ? "asc" : "desc";
     }
 
     /** The "Time" filter: only these values are accepted; anything else means any time. */
@@ -226,17 +246,17 @@ public class ShareService {
      
 
     public List<ShareItem> getSentForExport(String userId, LocalDate from, LocalDate to,
-                                            String recipient, String within) {
-        return format(shareDAO.findSentPage(userId, filter(from, to, recipient, within), EXPORT_LIMIT, 0));
+                                            String recipient, String within, List<Long> ids, String sort, String dir) {
+        return format(shareDAO.findSentPage(userId, filter(from, to, recipient, within, ids, sort, dir), EXPORT_LIMIT, 0));
     }
 
     public List<ShareItem> getReceivedForExport(String userId, LocalDate from, LocalDate to,
-                                                String sender, String within) {
-        return format(shareDAO.findReceivedPage(userId, filter(from, to, sender, within), EXPORT_LIMIT, 0));
+                                                String sender, String within, List<Long> ids, String sort, String dir) {
+        return format(shareDAO.findReceivedPage(userId, filter(from, to, sender, within, ids, sort, dir), EXPORT_LIMIT, 0));
     }
 
-    public List<ShareItem> getReportForExport(LocalDate from, LocalDate to, String person, String within) {
-        return format(shareDAO.findAllPage(filter(from, to, person, within), EXPORT_LIMIT, 0));
+    public List<ShareItem> getReportForExport(LocalDate from, LocalDate to, String person, String within, List<Long> ids, String sort, String dir) {
+        return format(shareDAO.findAllPage(filter(from, to, person, within, ids, sort, dir), EXPORT_LIMIT, 0));
     }
 
     private static List<ShareItem> format(List<ShareItem> items) {

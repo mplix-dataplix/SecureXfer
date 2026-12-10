@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Controller
 @RequestMapping({"/user/shared", "/admin/shared"})
@@ -35,19 +36,23 @@ public class SharedController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(required = false) String person,
                          @RequestParam(required = false) String within,
+                         @RequestParam(required = false) String sort,
+                         @RequestParam(required = false) String dir,
                          @RequestParam(defaultValue = "1") int page,
                          @RequestParam(defaultValue = "5") int size) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) {
             throw new AccessDeniedException("Unknown account");
         }
-        HistoryPage<?> result = shareService.getReceivedPage(user.getUserId(), from, to, person, within, page, size);
+        HistoryPage<?> result = shareService.getReceivedPage(user.getUserId(), from, to, person, within, sort, dir, page, size);
         model.addAttribute("received", result.getItems());
         model.addAttribute("pg", result);
         model.addAttribute("from", from);
         model.addAttribute("to", to);
         model.addAttribute("person", person);
         model.addAttribute("within", within);
+        model.addAttribute("sort", ShareService.sortKey(sort));
+        model.addAttribute("dir", ShareService.sortDir(dir));
         model.addAttribute("pageSizes", HistoryPage.SIZES);
         return "shared";
     }
@@ -57,11 +62,14 @@ public class SharedController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(required = false) String person,
-                         @RequestParam(required = false) String within) {
+                         @RequestParam(required = false) String within,
+                         @RequestParam(required = false) List<Long> ids,
+                         @RequestParam(required = false) String sort,
+                         @RequestParam(required = false) String dir) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) throw new AccessDeniedException("Unknown account");
         return CsvExport.download("shared-history",
-                shareService.getReceivedForExport(user.getUserId(), from, to, person, within),
+                shareService.getReceivedForExport(user.getUserId(), from, to, person, within, ids, sort, dir),
                 CsvExport.Mode.RECEIVED);
     }
     

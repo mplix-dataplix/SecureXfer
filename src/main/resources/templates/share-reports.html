@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-<!--/* While any row is Queued the page reloads itself every 3 seconds (a plain <meta refresh>, no JavaScript). */-->
 <html xmlns:th="http://www.thymeleaf.org" lang="en"
       th:with="refreshSeconds=(${!#lists.isEmpty(shares.?[queued])} ? 3 : null)">
 <head th:replace="~{fragments/layout :: head('Share reports')}"></head>
@@ -7,15 +6,11 @@
 <th:block th:replace="~{fragments/layout :: shell('share-reports')}"></th:block>
 <main class="content">
     <div class="container">
-        <h1 class="page-title">Share reports</h1>
-
-        <section class="card">
-            
-            <form th:replace="~{fragments/pagination :: filterBar('/admin/share-reports', 'User', 'Sender or recipient')}"></form>
-
-            <div th:replace="~{fragments/tables :: reportTable(${shares}, 'No shares match your filters.')}"></div>
-
-            <nav th:replace="~{fragments/pagination :: pager('/admin/share-reports')}"></nav>
+        <section class="panel">
+            <header th:replace="~{fragments/sharelist :: head('Share reports', 'Every share across all accounts, with sender and recipient.', '/admin/share-reports')}"></header>
+            <form th:replace="~{fragments/sharelist :: filters('/admin/share-reports', 'User', 'Sender or recipient', true)}"></form>
+            <div th:replace="~{fragments/sharelist :: reportTable(${shares}, 'No shares match your filters.', '/admin/share-reports')}"></div>
+            <nav th:replace="~{fragments/sharelist :: pager('/admin/share-reports')}"></nav>
         </section>
     </div>
 </main>

@@ -1,9 +1,3 @@
-/* Behaviour for signed-in pages. The menu, account menu and confirm dialogs need no JavaScript
-   (hidden checkboxes and the dialog command attributes handle them). What remains:
-     1. "Per page" auto-submit      2. background uploads with a progress panel
-     3. staying on the page (soft navigation) while an upload is running
-     4. Upload File menu: start the upload as soon as files are chosen
-     5. top-bar search: filters the items listed on the current page (Ctrl/Cmd + K to focus) */
 (() => {
     'use strict';
 
@@ -25,7 +19,7 @@
     document.addEventListener('input', (e) => {
         if (!e.target.matches('input[data-page-filter]')) return;
         const q = e.target.value.trim().toLowerCase();
-        document.querySelectorAll('main.content .data-table tbody tr, main.content .hub-card').forEach((el) => {
+        document.querySelectorAll('main.content .data-table tbody tr, main.content .list-table tbody tr, main.content .hub-card').forEach((el) => {
             if (el.querySelector('.table-empty')) return;
             el.hidden = q !== '' && !el.textContent.toLowerCase().includes(q);
         });
