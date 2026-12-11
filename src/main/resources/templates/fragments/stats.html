@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+<section th:fragment="fileStats(stats, base)" aria-labelledby="stats-title">
+    <h2 class="section-title" id="stats-title">File activity</h2>
+    <div class="stat-grid">
+
+        <a class="stat-tile stat-total" th:classappend="${stats.total == 0} ? 'is-zero'" th:href="@{|${base}/drive|}">
+            <span class="stat-top">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('folder')}"></svg></span>
+                <span class="stat-go"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
+            </span>
+            <span class="stat-number" th:text="${#numbers.formatInteger(stats.total, 1, 'COMMA')}">0</span>
+            <span class="stat-label">Total files</span>
+            <span class="stat-note">Everything in your drive</span>
+        </a>
+
+        <a class="stat-tile stat-uploaded" th:classappend="${stats.uploaded == 0} ? 'is-zero'" th:href="@{|${base}/drive|}">
+            <span class="stat-top">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('upload')}"></svg></span>
+                <span class="stat-go"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
+            </span>
+            <span class="stat-number" th:text="${#numbers.formatInteger(stats.uploaded, 1, 'COMMA')}">0</span>
+            <span class="stat-label">Uploaded</span>
+            <span class="stat-note">Stored successfully</span>
+        </a>
+
+        <a class="stat-tile stat-queued" th:classappend="${stats.queued == 0} ? 'is-zero'" th:href="@{|${base}/uploads|}">
+            <span class="stat-top">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('archive')}"></svg></span>
+                <span class="stat-go"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
+            </span>
+            <span class="stat-number" th:text="${#numbers.formatInteger(stats.queued, 1, 'COMMA')}">0</span>
+            <span class="stat-label">Queued</span>
+            <span class="stat-note">Waiting to be shared</span>
+        </a>
+
+        <a class="stat-tile stat-done" th:classappend="${stats.completed == 0} ? 'is-zero'" th:href="@{|${base}/uploads|}">
+            <span class="stat-top">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('check')}"></svg></span>
+                <span class="stat-go"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
+            </span>
+            <span class="stat-number" th:text="${#numbers.formatInteger(stats.completed, 1, 'COMMA')}">0</span>
+            <span class="stat-label">Completed</span>
+            <span class="stat-note">Shared with others</span>
+        </a>
+
+    </div>
+</section>
+</body>
+</html>

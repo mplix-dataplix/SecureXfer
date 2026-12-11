@@ -18,6 +18,7 @@
             </div>
         </section>
 
+        <th:block th:replace="~{fragments/stats :: fileStats(${stats}, ${navBase})}"></th:block>
         <h2 class="section-title">Jump to</h2>
         <nav class="quick-grid" aria-label="Quick links">
             <a class="quick-tile" th:href="@{|${navBase}/uploads|}">

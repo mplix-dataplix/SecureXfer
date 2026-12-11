@@ -67,6 +67,13 @@ public List<ShareItem> findSentPage(String userId, HistoryFilter f, int limit, i
     return findPage("owner_id", "recipient_id", userId, f, limit, offset);
 }
 
+
+public long countByStatus(String ownerId, String status) {
+    Long n = jdbcTemplate.queryForObject(
+            "select count(*) from shares where owner_id = ? and status = ?", Long.class, ownerId, status);
+    return n == null ? 0 : n;
+}
+
 private int count(String me, String other, String userId, HistoryFilter f) {
     List<Object> args = new java.util.ArrayList<>();
     String sql = "select count(*) from shares s join users u on u.user_id = s." + other

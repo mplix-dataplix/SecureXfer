@@ -43,10 +43,12 @@ CREATE TABLE IF NOT EXISTS files (
     relative_path    VARCHAR(1000) NOT NULL DEFAULT '',
     file_size        BIGINT        NOT NULL,
     file_type        VARCHAR(255)  NULL,
+    status           VARCHAR(10)   NOT NULL DEFAULT 'UPLOADED',
     ip_address       VARCHAR(45)   NULL,
     upload_time      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_files_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
     INDEX idx_files_user (user_id, upload_time),
+    INDEX idx_files_status (user_id, status),
     INDEX idx_files_folder (user_id, folder_id)
 );
 

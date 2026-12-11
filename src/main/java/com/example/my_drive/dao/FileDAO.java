@@ -98,4 +98,12 @@ public class FileDAO {
     public int deleteByUploadIdAndUserId(long uploadId, String userId) {
         return jdbcTemplate.update("delete from files where upload_id = ? and user_id = ?", uploadId, userId);
     }
+
+    public long count(String userId, String status) {
+        Long n = status == null
+                ? jdbcTemplate.queryForObject("select count(*) from files where user_id = ?", Long.class, userId)
+                : jdbcTemplate.queryForObject("select count(*) from files where user_id = ? and status = ?",
+                        Long.class, userId, status);
+        return n == null ? 0 : n;
+    }
 }

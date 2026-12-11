@@ -3,6 +3,7 @@ package com.example.my_drive.controller;
 import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserSettingsForm;
+import com.example.my_drive.service.DashboardService;
 import com.example.my_drive.service.UserService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -22,8 +23,11 @@ public class AdminController {
 
     private final UserService userService;
 
-    public AdminController(UserService userService) {
+    private final DashboardService dashboardService;
+
+    public AdminController(UserService userService, DashboardService dashboardService) {
         this.userService = userService;
+        this.dashboardService = dashboardService;
     }
 
     /** Runs before every handler in this controller. */
@@ -36,7 +40,8 @@ public class AdminController {
     }
 
     @GetMapping("/dashboard")
-    public String dashboard() {
+    public String dashboard(Authentication authentication, Model model) {
+        model.addAttribute("stats", dashboardService.statsFor(currentUserId(authentication)));
         return "admin-dashboard";
     }
 
