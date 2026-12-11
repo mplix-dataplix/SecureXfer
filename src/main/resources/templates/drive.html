@@ -3,12 +3,10 @@
 <head th:replace="~{fragments/layout :: head('My Drive')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('drive')}"></th:block>
-<!--/* Order on the page: header with the Upload File menu, system folders, then the normal uploads.
-     hub = the system folders (in, out, auto) shown as big tiles; rest = everything else, in the order the server returns it. */-->
+<!--/* Order on the page: header with the Upload File menu; then, on the top level only, the most recent files and
+     folders (uploaded or shared) as big equal cards; then one table with everything, including the folders in, out and auto. */-->
 <main class="content"
       th:with="drive=${navBase} + '/drive',
-               hub=${items.?[folder and system]},
-               rest=${items.?[!(folder and system)]},
                folders=${items.?[folder]},
                files=${items.?[!folder]}">
     <div class="container">
@@ -78,24 +76,64 @@
             </ol>
         </nav>
 
-        <!--/* 1. The system folders (in, out, auto) as folder cards. */-->
-        <section class="hub-section" th:unless="${#lists.isEmpty(hub)}">
-        <h2 class="block-title">Folders</h2>
-        <div class="hub">
-            <article class="hub-card" th:each="item : ${hub}" th:title="'IP address: ' + ${item.ipAddress}">
-                <a class="hub-link" th:href="@{${drive}(path=${item.path})}">
-                    <span class="hub-chip"><svg th:replace="~{fragments/layout :: icon('bookmark')}"></svg></span>
-                    <strong class="hub-name" th:text="${item.name}">in</strong>
+        <!--/* 1. Recent: where something was added most recently (uploaded or shared), as big equal cards, newest first.
+             Upload a file into "in" and "in" is the card; a shared item lands in "out" and "out" is the card; a file or folder
+             uploaded at the top level is its own card. Folders show a folder icon and open; files show a file icon and download.
+             Top level only; "recent" is supplied by DriveController. */-->
+        <section class="hub-section" th:unless="${#lists.isEmpty(recent)}">
+        <!--/* Shared gradients for the folder and file icons below (drawn once, used by every card). */-->
+        <svg class="art-defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <defs>
+                <linearGradient id="gFolderBack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d6168"/><stop offset="1" stop-color="#3b3e43"/></linearGradient>
+                <linearGradient id="gFolderFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3d6db"/><stop offset=".55" stop-color="#a9adb5"/><stop offset="1" stop-color="#8f939b"/></linearGradient>
+                <linearGradient id="gSheet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d6d9df"/></linearGradient>
+                <linearGradient id="gFold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b4b9c1"/><stop offset="1" stop-color="#868b94"/></linearGradient>
+            </defs>
+        </svg>
+        <h2 class="block-title">Recent</h2>
+        <div class="hub recent">
+            <article class="hub-card recent-card" th:each="item : ${recent}"
+                     th:classappend="${item.folder} ? 'is-folder' : 'is-file'"
+                     th:data-ext="${item.folder} ? '' : ${item.name.substring(item.name.lastIndexOf('.') + 1).toLowerCase()}">
+                <a th:if="${item.folder}" class="hub-link" th:href="@{${drive}(path=${item.path})}" th:title="${item.name}">
+                    <span class="hub-chip">
+                        <span class="art art-folder" aria-hidden="true">
+                            <svg viewBox="0 0 140 112">
+                                <path d="M8 20 Q8 10 18 10 H50 Q56 10 60 14 L66 20 Q69 23 75 23 H112 Q122 23 122 33 V98 H8 Z" fill="url(#gFolderBack)"/>
+                                <rect x="36" y="17" width="74" height="60" rx="3" fill="#e9ebef" transform="rotate(-4 73 47)"/>
+                                <rect x="40" y="12" width="74" height="60" rx="3" fill="#ffffff" transform="rotate(2 77 42)"/>
+                                <g class="flap">
+                                    <path d="M34 32 H124 Q134 32 133 42 L125 92 Q124 102 114 102 H22 Q12 102 13 92 L24 42 Q25 32 34 32 Z" fill="url(#gFolderFront)"/>
+                                    <path d="M35 33.5 H124 Q131 33.5 132 40" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.5"/>
+                                </g>
+                            </svg>
+                        </span>
+                    </span>
+                    <strong class="hub-name" th:text="${item.name}">Photos</strong>
                     <span class="hub-meta" th:text="|${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'} • ${item.sizeText}|">3 files • 1.2 MB</span>
-                    <span class="hub-meta" th:text="${item.uploadedText}">03 Dec 2026, 10:15</span>
+                </a>
+                <a th:unless="${item.folder}" data-hard class="hub-link" th:href="@{|${drive}/download/${item.uploadId}|}"
+                   th:title="'Download ' + ${item.name}">
+                    <span class="hub-chip">
+                        <span class="art art-file" aria-hidden="true">
+                            <svg viewBox="0 0 100 120">
+                                <path d="M14 8 H62 L88 34 V108 Q88 114 82 114 H20 Q14 114 14 108 Z" fill="url(#gSheet)" stroke="#aeb3bb" stroke-width="1"/>
+                                <path d="M62 8 V28 Q62 34 68 34 H88 Z" fill="url(#gFold)"/>
+                                <g fill="#a9aeb8"><rect x="26" y="46" width="48" height="4" rx="2"/><rect x="26" y="57" width="48" height="4" rx="2"/><rect x="26" y="68" width="32" height="4" rx="2"/></g>
+                            </svg>
+                            <b class="doc-ext" th:text="${#strings.toUpperCase(item.name.substring(item.name.lastIndexOf('.') + 1))}">PDF</b>
+                        </span>
+                    </span>
+                    <strong class="hub-name" th:text="${item.name}">report.pdf</strong>
+                    <span class="hub-meta" th:text="${item.sizeText}">1.2 MB</span>
                 </a>
             </article>
         </div>
         </section>
 
-        <!--/* 2. Everything else, in upload order */-->
+        <!--/* 2. Everything in this location (on the top level that includes in, out and auto) */-->
         <details class="section" open>
-            <summary>Your uploads <span class="count" th:text="${#lists.size(rest)}">12</span></summary>
+            <summary>All files and folders <span class="count" th:text="${#lists.size(items)}">12</span></summary>
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -109,7 +147,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr th:each="item, st : ${rest}">
+                        <tr th:each="item, st : ${items}">
                             <td class="cell-name">
                                 <div class="file-name-cell" th:data-ext="${item.name.substring(item.name.lastIndexOf('.') + 1).toLowerCase()}">
                                     <svg th:replace="~{fragments/layout :: icon(${item.folder} ? 'folder' : 'file')}"></svg>
@@ -168,9 +206,9 @@
                                 </div>
                             </td>
                         </tr>
-                        <tr th:if="${#lists.isEmpty(rest)}">
+                        <tr th:if="${#lists.isEmpty(items)}">
                             <td colspan="6" class="table-empty"
-                                th:text="${#lists.isEmpty(hub)} ? (${current.isEmpty()} ? 'No files uploaded yet.' : 'This folder is empty.') : 'Nothing uploaded yet. Use the cards above to add files or a folder.'">No files uploaded yet.</td>
+                                th:text="${current.isEmpty()} ? 'No files uploaded yet.' : 'This folder is empty.'">No files uploaded yet.</td>
                         </tr>
                     </tbody>
                 </table>

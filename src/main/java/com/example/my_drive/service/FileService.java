@@ -596,6 +596,42 @@ public class FileService {
         return new DriveView(items, crumbs);
     }
 
+    /**
+     * The places where something was added most recently, newest first: in, out or auto when a file was
+     * uploaded or shared into them, and files or folders uploaded at the top level. Each one is shown as it is:
+     * a folder (with everything in it) or a single file.
+     */
+    public List<DriveItem> getRecent(String userId, int limit) {
+        Path root = userRootOrNull(userId);
+        Map<String, List<FileUpload>> entries = new LinkedHashMap<>();
+        for (FileUpload f : fileDAO.findByUserId(userId)) {            // already newest first
+            String area = areaOf(f, root);
+            String key = !area.isEmpty() ? "area:" + area
+                    : f.getFolderId() == null ? "file:" + f.getUploadId()
+                    : "folder:" + f.getFolderId();
+            entries.computeIfAbsent(key, k -> new ArrayList<>()).add(f);   // first seen = newest member
+        }
+        List<DriveItem> recent = new ArrayList<>();
+        for (Map.Entry<String, List<FileUpload>> entry : entries.entrySet()) {
+            if (recent.size() >= limit) break;
+            List<FileUpload> group = entry.getValue();
+            FileUpload newest = group.get(0);
+            DriveItem item;
+            if (entry.getKey().startsWith("area:")) {
+                String area = entry.getKey().substring("area:".length());
+                item = folderItem(area, area, group);                  // opens in / out / auto
+                item.setSystem(true);
+            } else if (newest.getFolderId() == null) {
+                item = fileItem(newest);
+            } else {
+                item = folderItem(folderNameOf(newest), keyOf(AREA_ROOT, newest.getFolderId(), ""), group);
+            }
+            if (item.isFolder()) item.setLatestName(newest.getFileName());
+            recent.add(item);
+        }
+        return recent;
+    }
+
     private static DriveItem systemFolder(String name, int fileCount) {
         DriveItem item = new DriveItem();
         item.setSystem(true);

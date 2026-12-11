@@ -15,7 +15,10 @@ public class DriveItem {
     private Long uploadId;      // single files
     private int fileCount;
         private boolean system;     // built-in folder such as "out": no share / delete / download-zip actions
+    private String latestName;   // recent cards only: name of the newest file inside a folder
 
+    public String getLatestName() { return latestName; }
+    public void setLatestName(String latestName) { this.latestName = latestName; }
     public boolean isSystem() { return system; }
     public void setSystem(boolean system) { this.system = system; }
     public boolean isFolder() { return folder; }

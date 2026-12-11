@@ -69,6 +69,7 @@ public class DriveController {
 
         DriveView view = fileService.getView(userId, shown);
         model.addAttribute("items", view.getItems());
+                model.addAttribute("recent", shown.isEmpty() ? fileService.getRecent(userId, 4) : List.of());
         model.addAttribute("crumbs", view.getCrumbs());
         model.addAttribute("locationName", view.getLocationName());
         model.addAttribute("current", shown);

@@ -12,6 +12,7 @@
 */
 
 /* ================================================================ 1. Tokens */
+
 :root {
     --bg: #ffffff;
     --surface: #ffffff;
@@ -824,3 +825,69 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
 
 .filter-sortsel { display: none; flex: 1 1 8.5rem; max-width: 10rem; }
 @media (max-width: 1087px) { .filter-sortsel { display: flex; } }
+
+/* ---- Recent: the newest files and folders as big equal cards (reuses the hub-card look) ---- */
+.hub.recent { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1200px) { .hub.recent { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 420px)  { .hub.recent { grid-template-columns: minmax(0, 1fr); } }
+
+.recent-card .hub-link { width: 100%; height: 100%; padding: 1rem 1rem 1.15rem; }
+.recent-card .hub-chip { width: 100%; height: 7.5rem; margin: 0 0 1rem; color: #a3a7af; border-radius: .45rem 1rem 1rem 1rem; }
+.recent-card .hub-chip::before { top: -.6rem; height: .85rem; }
+.recent-card .hub-chip .ico { width: 2.9rem; height: 2.9rem; stroke-width: 1.4; }
+.recent-card.is-file .hub-chip { border-radius: 1rem; }
+.recent-card.is-file .hub-chip::before { display: none; }
+.recent-card .hub-name { max-width: 100%; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-card .hub-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-where {
+    position: absolute; top: .6rem; left: .65rem; padding: .05rem .55rem; border-radius: 8px;
+    background: #fff; box-shadow: 0 1px 2px rgba(16, 18, 20, .08); color: var(--ink-2); font-size: .74rem; font-weight: 550;
+}
+/* tint files by type, like the table */
+.recent-card[data-ext="pdf"] .hub-chip { color: var(--red); }
+.recent-card[data-ext="doc"] .hub-chip, .recent-card[data-ext="docx"] .hub-chip, .recent-card[data-ext="txt"] .hub-chip,
+.recent-card[data-ext="md"] .hub-chip, .recent-card[data-ext="rtf"] .hub-chip { color: var(--blue); }
+.recent-card[data-ext="xls"] .hub-chip, .recent-card[data-ext="xlsx"] .hub-chip, .recent-card[data-ext="csv"] .hub-chip { color: var(--green); }
+.recent-card[data-ext="zip"] .hub-chip, .recent-card[data-ext="rar"] .hub-chip, .recent-card[data-ext="7z"] .hub-chip,
+.recent-card[data-ext="gz"] .hub-chip, .recent-card[data-ext="tar"] .hub-chip { color: var(--warn); }
+
+/* ================= Grey page + realistic folder / file icons (Recent cards) ================= */
+:root { --page: #eceff3; }
+.content { background: var(--page); }
+.chip { background: #fff; }
+
+.recent-card { transition: transform .2s var(--ease), box-shadow .2s, border-color .15s; }
+.recent-card:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -18px rgba(25, 30, 40, .4); }
+
+/* soft grey stage behind the icon */
+.recent-card .hub-chip {
+    height: 8.5rem; border-radius: 1rem;
+    background: linear-gradient(180deg, #f4f5f7 0%, #e0e3e8 100%);
+    box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(30, 35, 45, .06);
+}
+.recent-card .hub-chip::before { display: none; }
+
+.art-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.art { position: relative; display: inline-block; height: 6.4rem; }
+.art svg { display: block; height: 100%; width: auto; overflow: visible; filter: drop-shadow(0 .45rem .45rem rgba(25, 30, 40, .3)); }
+
+/* folder: the front panel tips open a little on hover */
+.art-folder .flap { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .25s var(--ease); }
+.recent-card:hover .art-folder .flap { transform: skewX(5deg) translateY(1px); }
+
+/* file: extension tag, coloured by type */
+.art-file { height: 6.8rem; --ext: #5b6270; }
+.doc-ext {
+    position: absolute; left: 22%; bottom: 17%; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    padding: .1rem .4rem; border-radius: .25rem; background: var(--ext); color: #fff;
+    font-size: .6rem; font-weight: 700; letter-spacing: .04em; line-height: 1.25;
+}
+.recent-card[data-ext="pdf"] .art-file { --ext: #e5484d; }
+.recent-card[data-ext="doc"] .art-file, .recent-card[data-ext="docx"] .art-file, .recent-card[data-ext="txt"] .art-file,
+.recent-card[data-ext="md"] .art-file, .recent-card[data-ext="rtf"] .art-file { --ext: #2f6fe4; }
+.recent-card[data-ext="xls"] .art-file, .recent-card[data-ext="xlsx"] .art-file, .recent-card[data-ext="csv"] .art-file { --ext: #1e9d57; }
+.recent-card[data-ext="zip"] .art-file, .recent-card[data-ext="rar"] .art-file, .recent-card[data-ext="7z"] .art-file,
+.recent-card[data-ext="gz"] .art-file, .recent-card[data-ext="tar"] .art-file { --ext: #b45309; }
+.recent-card[data-ext="java"] .art-file { --ext: #c2410c; }
+.recent-card[data-ext="sql"] .art-file { --ext: #0e7490; }
+.recent-card[data-ext="ts"] .art-file, .recent-card[data-ext="tsx"] .art-file, .recent-card[data-ext="js"] .art-file { --ext: #7c3aed; }
