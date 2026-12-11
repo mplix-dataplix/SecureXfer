@@ -121,4 +121,17 @@ public class UserDAO {
         jdbcTemplate.update("update users set password_hash = ? where user_id = ?",passwordHash,userId);
     }
 
+
+    @Transactional
+    public void saveSettings(String userId, List<String> protocols, long minSize, long maxSize,
+                            String allowedExtensions, String blockedExtensions) {
+        jdbcTemplate.update("update users set min_size = ?, max_size = ?, allowed_extensions = ?, "
+                        + "blocked_extensions = ? where user_id = ?",
+                minSize, maxSize, allowedExtensions, blockedExtensions, userId);
+        jdbcTemplate.update("delete from user_protocols where user_id = ?", userId);
+        for (String protocol : protocols) {
+            addProtocol(userId, protocol);
+        }
+    }
+
 }

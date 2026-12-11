@@ -979,3 +979,34 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
 @media (prefers-reduced-motion: reduce) {
     .toast { animation: none !important; }
 }
+
+
+
+/* ---------- User management: edit page ---------- */
+.ue-hero, .ue-form { --ue-accent: #23282a; --ue-tint: #caf0f8; }
+.ue-back { display: inline-block; margin-bottom: 1rem; font-weight: 600; text-decoration: none; }
+.ue-hero { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
+.ue-avatar { flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem;
+             border-radius: 50%; background: var(--ue-accent); color: #fff; font-size: 1.5rem; font-weight: 700; }
+.ue-name { margin: 0 0 .35rem; }
+.ue-form { display: grid; gap: 1.25rem; }
+.ue-title { margin: 0 0 .25rem; font-size: 1.1rem; }
+.ue-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; margin-top: 1rem; }
+.ue-input-group { display: flex; gap: .5rem; }
+.ue-input-group input.form-control { flex: 1 1 auto; min-width: 0; }
+.ue-input-group select.form-control { flex: 0 0 5.5rem; width: 5.5rem; }
+.ue-actions { display: flex; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; }
+
+.ue-protocols { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin-top: 1rem; }
+.ue-proto { position: relative; display: block; cursor: pointer; }
+.ue-proto input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ue-proto-body { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: .2rem;
+                 padding: .9rem 1rem .9rem 2.8rem; border: 2px solid rgba(0, 0, 0, .15); border-radius: .75rem;
+                 transition: border-color .15s, background-color .15s; }
+.ue-proto-body::before { content: ""; position: absolute; box-sizing: border-box; left: .9rem; top: 1rem;
+                         width: 1.1rem; height: 1.1rem; border: 2px solid rgba(0, 0, 0, .35); border-radius: .3rem; }
+.ue-proto input:checked ~ .ue-proto-body { border-color: var(--ue-accent); background: var(--ue-tint); }
+.ue-proto input:checked ~ .ue-proto-body::before { background: var(--ue-accent); border-color: var(--ue-accent); }
+.ue-proto input:checked ~ .ue-proto-body::after { content: ""; position: absolute; left: 1.27rem; top: 1.12rem;
+                                                  width: .3rem; height: .6rem; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ue-proto input:focus-visible ~ .ue-proto-body { outline: 3px solid var(--ue-accent); outline-offset: 2px; }

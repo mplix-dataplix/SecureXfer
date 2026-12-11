@@ -136,9 +136,9 @@
                     <svg th:replace="~{fragments/layout :: icon('key')}"></svg>
                     <span class="lbl">Reset password</span>
                 </a>
-                <a class="side-link" title="Profile configuration" th:href="@{/admin/accounts/users}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
+                <a class="side-link" title="User Management" th:href="@{/admin/accounts/users}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
                     <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
-                    <span class="lbl">Profile configuration</span>
+                    <span class="lbl">User Management</span>
                 </a>
             </th:block>
 

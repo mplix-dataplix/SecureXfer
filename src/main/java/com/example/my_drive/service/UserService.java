@@ -4,6 +4,7 @@ import com.example.my_drive.dao.UserDAO;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserOption;
 import com.example.my_drive.model.UserRow;
+import com.example.my_drive.model.UserSettingsForm;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.session.SessionInformation;
@@ -15,10 +16,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import com.example.my_drive.model.Role;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 
 @Service
@@ -28,6 +34,9 @@ public class UserService implements UserDetailsService {
     private static final String USERNAME_ERROR ="Username must be 3-30 characters: letters, numbers, dots, underscores or hyphens.";
     private static final int MIN_PASSWORD_LENGTH =10;
     private static final int MAX_PASSWORD_BYTES =72; 
+    private static final Pattern EXTENSION = Pattern.compile("[a-z0-9]{1,15}");
+    private static final Pattern SIZE_NUMBER = Pattern.compile("\\d{1,15}(\\.\\d{1,6})?");
+
     private final UserDAO userDAO;
     private final PasswordEncoder passwordEncoder;
     private final FileService fileService;
@@ -269,5 +278,102 @@ public class UserService implements UserDetailsService {
 
         userDAO.updatePassword(user.getUserId(),passwordEncoder.encode(newPassword));
         return null;
+    }
+
+
+public UserSettingsForm settingsFor(User user) {
+    return UserSettingsForm.of(user, userDAO.findProtocols(user.getUserId()));
+}
+
+/** Saves username, role, protocols, extensions and size limits. Returns an error message, or null on success. */
+public String updateAccountSettings(String adminUserId, String targetUserId, UserSettingsForm form) {
+    if (targetUserId.equals(adminUserId))
+        return "You can't edit your own account here.";
+    if (userDAO.findById(targetUserId) == null)
+        return "That account no longer exists.";
+
+    List<String> protocols;
+    List<String> allowed;
+    List<String> blocked;
+    long min;
+    long max;
+    try {                                           // check everything before anything is saved
+        protocols = cleanProtocols(form.getProtocols());
+        allowed = cleanExtensions(form.getAllowedExtensions());
+        blocked = cleanExtensions(form.getBlockedExtensions());
+        for (String ext : allowed) {
+            if (blocked.contains(ext))
+                throw new IllegalArgumentException("." + ext + " can't be both allowed and blocked.");
+        }
+        min = parseSize(form.getMinValue(), form.getMinUnit(), "minimum");
+        max = parseSize(form.getMaxValue(), form.getMaxUnit(), "maximum");
+        if (max == 0)
+            throw new IllegalArgumentException("The maximum file size must be more than zero.");
+        if (min > max)
+            throw new IllegalArgumentException("The minimum file size can't be bigger than the maximum.");
+        if (String.join(",", allowed).length() > 1000 || String.join(",", blocked).length() > 1000)
+            throw new IllegalArgumentException("Too many extensions in one list.");
+    } catch (IllegalArgumentException invalid) {
+        return invalid.getMessage();
+    }
+
+    String error = updateAccount(adminUserId, targetUserId, form.getUsername(), form.getRole());
+    if (error != null)
+        return error;
+
+    userDAO.saveSettings(targetUserId, protocols, min, max, String.join(",", allowed), String.join(",", blocked));
+    return null;
+}
+
+private static List<String> cleanProtocols(List<String> chosen) {
+    List<String> result = new ArrayList<>();
+    if (chosen != null) {
+        for (String p : chosen) {
+            String name = p == null ? "" : p.trim().toUpperCase(Locale.ROOT);
+            if (!UserSettingsForm.PROTOCOLS.contains(name))
+                throw new IllegalArgumentException("Unknown protocol.");
+            if (!result.contains(name))
+                result.add(name);
+        }
+    }
+    if (result.isEmpty())
+        throw new IllegalArgumentException("Allow at least one protocol.");
+    return result;
+}
+
+/** "PDF, .docx *.png" becomes [pdf, docx, png]. */
+private static List<String> cleanExtensions(String raw) {
+    LinkedHashSet<String> result = new LinkedHashSet<>();
+    for (String part : (raw == null ? "" : raw).split("[,;\\s]+")) {
+        String ext = part.trim().toLowerCase(Locale.ROOT).replaceFirst("^\\*?\\.?", "");
+        if (ext.isEmpty())
+            continue;
+        if (!EXTENSION.matcher(ext).matches())
+            throw new IllegalArgumentException("\"" + (part.length() > 20 ? part.substring(0, 20) + "…" : part)
+                    + "\" is not a valid extension. Use letters and numbers only, like pdf or docx.");
+        result.add(ext);
+    }
+    if (result.size() > 100)
+        throw new IllegalArgumentException("Too many extensions in one list.");
+    return new ArrayList<>(result);
+}
+
+    private static long parseSize(String value, String unit, String label) {
+        long factor = switch (unit == null ? "" : unit.trim().toUpperCase(Locale.ROOT)) {
+            case "B" -> 1L;
+            case "KB" -> 1024L;
+            case "MB" -> 1024L * 1024;
+            case "GB" -> 1024L * 1024 * 1024;
+            default -> throw new IllegalArgumentException("Choose a unit for the " + label + " file size.");
+        };
+        String number = value == null ? "" : value.trim().replace(',', '.');
+        if (!SIZE_NUMBER.matcher(number).matches())
+            throw new IllegalArgumentException("Enter the " + label + " file size as a positive number.");
+        try {
+            return new BigDecimal(number).multiply(BigDecimal.valueOf(factor))
+                    .setScale(0, RoundingMode.HALF_UP).longValueExact();
+        } catch (ArithmeticException tooBig) {
+            throw new IllegalArgumentException("The " + label + " file size is too large.");
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.example.my_drive.controller;
 
 import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
+import com.example.my_drive.model.UserSettingsForm;
 import com.example.my_drive.service.UserService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -116,23 +117,22 @@ public class AdminController {
     }
 
     @GetMapping("/accounts/users/{id}/edit")
-    public String editPage(Authentication authentication, @PathVariable String id,
-                           Model model, RedirectAttributes redirect) {
-        User target = userService.findById(id);
-        if (target == null || target.getUserId().equals(currentUserId(authentication))) {
-            return backToUsers(redirect, target == null ? "That account no longer exists."
-                    : "Use Profile management for your own account.", null);
-        }
-        showEditForm(model, target, target.getUsername(), target.getRole().name(), null);
-        return "admin-user-edit";
+public String editPage(Authentication authentication, @PathVariable String id,
+                       Model model, RedirectAttributes redirect) {
+    User target = userService.findById(id);
+    if (target == null || target.getUserId().equals(currentUserId(authentication))) {
+        return backToUsers(redirect, target == null ? "That account no longer exists."
+                : "Use Profile management for your own account.", null);
     }
+    showEditForm(model, target, userService.settingsFor(target), null);
+    return "admin-user-edit";
+}
 
     @PostMapping("/accounts/users/{id}/edit")
     public String edit(Authentication authentication, @PathVariable String id,
-                       @RequestParam(defaultValue = "") String username,
-                       @RequestParam(defaultValue = "") String role,
-                       Model model, RedirectAttributes redirect) {
-        String error = userService.updateAccount(currentUserId(authentication), id, username, role);
+                    @ModelAttribute("form") UserSettingsForm form,
+                    Model model, RedirectAttributes redirect) {
+        String error = userService.updateAccountSettings(currentUserId(authentication), id, form);
         if (error == null) {
             return backToUsers(redirect, null, "Account updated.");
         }
@@ -140,9 +140,17 @@ public class AdminController {
         if (target == null) {
             return backToUsers(redirect, error, null);
         }
-        showEditForm(model, target, username, role, error);
+        showEditForm(model, target, form, error);
         return "admin-user-edit";
     }
+
+    private static void showEditForm(Model model, User target, UserSettingsForm form, String error) {
+        model.addAttribute("target", target);
+        model.addAttribute("form", form);
+        model.addAttribute("protocolOptions", UserSettingsForm.PROTOCOLS);
+        if (error != null) model.addAttribute("error", error);
+    }
+   
 
     private String setLocked(Authentication authentication, String id, boolean locked, RedirectAttributes redirect) {
         User target = userService.findById(id);
@@ -156,12 +164,7 @@ public class AdminController {
         return "redirect:/admin/accounts/users";
     }
 
-    private static void showEditForm(Model model, User target, String username, String role, String error) {
-        model.addAttribute("target", target);
-        model.addAttribute("formUsername", username);
-        model.addAttribute("formRole", role);
-        if (error != null) model.addAttribute("error", error);
-    }
+
 
     private String currentUserId(Authentication authentication) {
         return userService.findByUsername(authentication.getName()).getUserId();
