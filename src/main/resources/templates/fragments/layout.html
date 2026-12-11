@@ -54,6 +54,8 @@
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></symbol>
     <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.5 9.5 17 19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></symbol>
 </svg>
 
 <svg th:fragment="icon(name)" class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use th:attr="href=|#i-${name}|"/></svg>
@@ -214,6 +216,30 @@
     </header>
 
     <label for="nav-toggle" class="scrim"></label>
+
+        <!--/* Flash messages: pure CSS toasts. The label ticks a hidden checkbox to dismiss. */-->
+    <div class="toast-stack" th:if="${notice != null or error != null}">
+        <th:block th:if="${notice != null}">
+            <input type="checkbox" id="toast-ok" class="nav-toggle" tabindex="-1" aria-hidden="true">
+            <div class="toast toast-success" role="status">
+                <span class="toast-icon"><svg th:replace="~{fragments/layout :: icon('check')}"></svg></span>
+                <p class="toast-msg" th:text="${notice}"></p>
+                <label for="toast-ok" class="toast-close" title="Dismiss">
+                    <svg th:replace="~{fragments/layout :: icon('x')}"></svg>
+                </label>
+            </div>
+        </th:block>
+        <th:block th:if="${error != null}">
+            <input type="checkbox" id="toast-err" class="nav-toggle" tabindex="-1" aria-hidden="true">
+            <div class="toast toast-error" role="alert">
+                <span class="toast-icon"><svg th:replace="~{fragments/layout :: icon('alert')}"></svg></span>
+                <p class="toast-msg" th:text="${error}"></p>
+                <label for="toast-err" class="toast-close" title="Dismiss">
+                    <svg th:replace="~{fragments/layout :: icon('x')}"></svg>
+                </label>
+            </div>
+        </th:block>
+    </div>
 
     <aside id="uploadPanel" class="upload-panel" hidden aria-live="polite" aria-label="Upload progress">
         <div class="upload-panel-head">

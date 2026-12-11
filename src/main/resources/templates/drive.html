@@ -61,10 +61,7 @@
             </div>
         </div>
 
-        <div th:if="${notice}" class="alert alert-success" role="status" th:text="${notice}">Done</div>
-        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
-        <div th:if="${param.uploadError}" class="alert alert-error" role="alert">The upload was too large or had too many files. Try fewer or smaller files.</div>
-
+       
         <nav class="breadcrumb" aria-label="Breadcrumb">
             <ol>
                 <li th:each="crumb, st : ${crumbs}">
