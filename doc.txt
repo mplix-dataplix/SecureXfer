@@ -1,6 +1,5 @@
-My Drive - login, registration, profile, role-based access, file storage and sharing
-
-
+My Drive 
+Login, registration, profile, role-based access, file storage, folders and sharing. Built with Spring Boot, Thymeleaf and MariaDB/MySQL.
 
 Run
 1. Create an empty database  my_drive  (MySQLor MariaDB ).
@@ -33,10 +32,44 @@ Protected responses use no-store cache-control headers.
 -Role-based access: /admin/** requires the ADMIN role and /user/** requires the USER role.
 -Admin safeguards: an admin cannot change their own role, so at least one admin always remains.
 -Public sign-up cannot set a role and always creates a USER.
+-Locked accounts cannot sign in. Usernames are lowercase and 3-30 characters of letters, numbers, dot, underscore or hyphen.
 
 application.properties
-app.session.timeout-minutes is the idle timeout enforced by IdleTimeoutFilter.
-server.servlet.session.timeout=12h is for Tomcat server. It must stay well above the idle timeout so the filter always ends the session first and the "session expired" message is shown.
+-app.session.timeout-minutes is the idle timeout enforced by IdleTimeoutFilter.
+-server.servlet.session.timeout=12h is for Tomcat server. It must stay well above the idle timeout so the filter always ends the session first and the "session expired" message is shown.
+-file.upload-indir, file.upload-outdir, file.upload-autodir - names of the three folders (default in, out, auto).
+-app.share.delay-ms - leave at 0. Set it to 3000 while testing to watch shares stay 'Queued'.
+
+
+How files are stored on disk
+-uploads/(FILE_STORAGE_LOCATION)
+-alice/ one folder per account, named after the username
+-in/ -an input folder
+-out/ -items other people shared with alice (copies) and her own uploads
+-auto/ -just another folder
+-Proj/sub/ -anything uploaded at the top level sits next to in, out and auto
+
+Folders keep their real names on disk. 
+Files are saved as <uuid>.
+-The original name is kept in files.file_name.
+-The folder structure is held by real directories plus the folder_id and relative_path columns.
+-The three folders are created when an account is created (register or admin Add user) and at startup for every existing account.
+- Renaming a user renames the folder and rewrites files.file_path. -Deleting a user removes the folder.
+
+- A folder uploaded at the top level cannot be called in, out or auto 
+- Usernames become folder names, so a username cannot start or end with a dot or be a Windows reserved name (con, prn, aux, nul, com1-9, lpt1-9).
+- Browsing keys (the ?path= of the drive page)
+top level: in, out, auto, then anything uploaded at the top level
+in, out, auto
+the top of that folder
+in/<folder_id>/sub/dir
+a folder inside in (same for out/ and auto/)
+<id>/sub
+
+a folder uploaded at the top level
+- <id> is the folder_id of the uploaded folder.
+- The shares table stores a folder key without the in/out/auto prefix.
+/user/drive?path=<flder_id>
 
 Roles
 ADMIN:
@@ -49,16 +82,17 @@ Offline use
 The app has no CDN or external resources. Pages load only /css/app.css and /js/auth.js, fonts are system fonts, and no data is fetched from other servers.
 
 Layout 
-Top bar: fixed at the top 
-sidebar- dashboard, my drive, upload history, shared history, accounts, profile management
-Responsive
-Upload progress bar
+- Top bar fixed at the top: Menu button, logo, and an account menu on the right with Change Password (goes to /profile) and Logout.
+- Sidebar: Dashboard, My Drive, Reports (Upload history, Shared history, and for admins Share reports), Accounts (admins: Add user, Reset password, Profile configuration), Profile management.
+- Fully responsive. The sidebar menu and the account menu are CSS-only. Form pages (Add user, Reset password, Profile, Share) fill the screen on big displays, with two or three columns of fields.
+- Upload progress panel: shows file count, percentage, time left, errors and a cancel button.
 
 Database users table:
 user_id-primary key; UUID
 username- unique;lowercase
 password_hash-BCrypt hash 
 role- ADMIN or USER 
+locked- 1 when account is locked
 created_at-default local time
 
 files table:
@@ -83,6 +117,30 @@ upload_id- file shares
 folder_key- for folder shares 
 item_name- name of the file/folder shared 
 shared_at- defsult time 
+status- queued, failed or shared 
+
+Uploading
+- shell.js sends one request per file to {base}/drive/upload with parentKey (where it goes), newFolderId and the file. The file's name carries its folder path (Proj/sub/a.txt).
+- A new folder upload gets one new newFolderId when it starts at the top level or at the top of in/out/auto; inside an existing folder it nests under that folder.
+- The server checks the name (max 255 characters, no control characters), the path ( no absolute path, max 500 characters) and the reserved top-level names. Missing folder ids for a folder file are refused rather than flattening the structure.
+- Each file is written under its real directories as <uuid>.<ext>, then a files row is saved. If the row cannot be saved, the file is removed.
+- Too-large uploads are answered by UploadErrorAdvice.
+
+Sharing
+1. A user picks a file or folder and a recipient on the Share page.
+2. ShareService saves a row in shares with status QUEUED and hands it to ShareQueue.
+3. ShareQueue works through the queue one share at a time, in order. For each it calls FileService.copyToOut, which copies the file (or the whole folder tree, as a new folder with a new folder_id) into uploads/<recipient>/out/ and saves normal files rows for the recipient.
+4. On success the share becomes SHARED. If anything fails, the copies made so far are removed again and the share becomes FAILED. Sharing the same item again after a failure re-queues the old share.
+5. The recipient finds the item in their out folder, in the same table as in: Name, Size, Type, Uploaded (when it was shared), IP address, Actions. They can open, download, share onward and delete.
+
+
+Reports, filters and CSV exports
+-Pages: Upload history (what I shared, 'Shared with'), Shared history (what was shared with me, 'Shared by'), Share reports (admin: every share, with both people, no download links).
+-Columns: SL No, Name, Size, Shared by / Shared with, Shared on, Status (Queued, Shared, Failed).
+- Filters: Time (last hour, 6 hours, 24 hours, 7 days, 30 days), Start date, End date, person name (contains, case-insensitive), Per page. The pager keeps every filter.
+- Export as CSV: a button in the filter bar downloads every row that matches the active filters, not just the current page. 
+File names: upload-history-DATE.csv, shared-history-DATE.csv, share-reports-DATE.csv.
+
 
 Downloading 
 - File: looked up by upload_id and user_id, checked to be inside the user's directory, and sent as an attachment with its original name and stored content type. Browsers save it and never display it as a page.
@@ -93,16 +151,23 @@ Paths
  /login ,  /register , /logout- sign in, sign up, sign out 
 /dashboard   redirects to the role's dashboard 
 /user/dashboard ,  /admin/dashboard  dashboards 
-/admin/accounts  (GET, POST) - create an account with a role (ADMIN only) |
-/profile , /profile/password - change password (all signed-in users) 
+/admin/accounts  (GET, POST) - create an account with a role (ADMIN only) 
+/admin/accounts/reset-password- reset a users password 
+/admin/accounts/users- list, lock unlock, edit, delete accounts 
+
+/profile  - change password (all signed-in users) 
   {base}/drive  ( ?path= ) - browse files and folders 
   {base}/drive/upload  - background upload, one file per request 
   {base}/drive/files ,  {base}/drive/folder   upload forms 
   {base}/drive/download/{uploadId}  -download a file 
   {base}/drive/download-folder?path=  - download a folder as zip 
-  {base}/drive/delete/{uploadId} ,  {base}/drive/delete-folder   delete a file or folder |
-|  {base}/drive/share  (GET, POST) | share page and share action |
-|  {base}/shared  | Shared history |
+  {base}/drive/delete/{uploadId} ,  {base}/drive/delete-folder   delete a file or folder 
+  {base}/drive/share  (GET, POST)  share page and share action 
+
+{base}/uploads, {base}/uploads/export- Upload history and its CSV
+{base}/shared, {base}/shared/export- Shared history and its CSV
+/admin/share-reports, /admin/share-reports/export-Share reports and its CSV (admin)
+{base} is /user or /admin.
 
 
 
@@ -139,109 +204,80 @@ model/UserOption- id and username for the share dropdown
 
 dao/UserDAO:
 - It is a Data access object which is used to communicate with database through sql queries      
--used to insert a new user into the database 
--used to fetch the required user from the database
--Store a new password hash
--changing an account's role(only for the admin)
-
+-insert, find, list, lock, update, delete users and passwords.
 
 FileDAO
--save a file, list a user's files, list a folder's files, find or delete a file by id and owner, find a file through a share.
+-create, list (paged and filtered), count, update the status of, and delete shares.
 
 ShareDAO
- create file and folder shares, 
- list sent and received shares, 
+-create file and folder shares, 
+-list sent and received shares, 
 
 service/UserService- 
--registration rules: username, email format and password rules
--login lookup: search up on a user using DAO and confirming if the hashed passwords match
--findByUsername which is used by the profile page 
--changePassword to check the current password, reject reuse and applies the password rules and saves the new hash 
--listUsers and changeRole- admin account management, with no self role changes.
+-registration and account rules, login lookup, password changes and resets, admin account management, account folders.
 
 FileService
-validation and storage of uploads, folder structure and keys
- building the file and folder listing and the breadcrumb, file and zip downloads, deletion, 
-formatting of sizes and dates.
+-everything about files and folders on disk: upload validation and storage, folder structure and keys, the listing and breadcrumbs, downloads and zips, deletion, account folders, the startup migration, and the copy into out.
 
 ShareService
-checks what may be shared, creates shares
-lists Shared history, 
-lists upload history 
+-checks what may be shared, creates shares, builds Upload history, -Shared history and Share reports pages and their CSV data.
+
+ShareQueue
+background worker that copies queued shares into the recipient's out folder.
+
+CsvExport
+turns share rows into a downloadable CSV.
+
 
 controller/AuthController-
--serves the login and register pages, and redirects signed-in users to the dashboard.authenticated user 
--manages user registration like validating registration details through UserService
--displaying errors
--redirects to the login page after successful registration
+-login and register pages, registration through UserService, redirect to login afterwards.
 
 controller/DashboardController- 
 -Handles home redirection- from / to /dashboard
 -Sends ADMIN to /admin/dashboard and USER to /user/dashboard.
 
 controller/UserController (/user)
--gets the user dashboard with the username and the idle timeout value.
+-user dashboard 
 
 controller/AdminController (/admin)
--create-account form and the list of accounts.
--create an account with a chosen role and change an account's role.
--Re-checks the admin role in the database before every request.
+/admin dashboard 
+re-checks the admin role before every request.
 
 controller/ProfileController
--shows username, email and role.
--changes the password, ends the session on success and redirects to login with a success message.
+account details and change password (ends the session on success).
 
 DriveController
-share page  under both prefixes.
+browse, upload, download, delete, share page and share action, under both /user and /admin.
 
 SharedController
- Shared history- what files and flders whichw ere shared with the user
+Shared history- what files and flders which were shared with the user
 
- UploadHistoy
- What files and folders were shared by the user 
+UploadHistoryController
+-Upload history and its CSV. 
 
-NavAdvice gives every page the username, the admin flag and the `/admin` or `/user` prefix for the sidebar links.
+SharedController
+-Shared history and its CSV. 
 
-UploadErrorAdvice: answer when an upload is over the limit.
+ShareReportController
+-Share reports and its CSV (admin).
 
-templates/login-
-provides login interface for existing users to enter their credentials and access the application
+NavAdvice
+-gives every page the username,the admin flag and the /admin or /user prefix for the sidebar.
 
-templates/register-
-Provides registration form for new users to create an account
+UploadErrorAdvice
+-answers when an upload is over the size limit.
 
-templates/dashboard-
-displays the users's dashboard after successful login. 
-Files and folder uploading interface to be done here
-
-templates/admin-dashboard:
-create-account form with role selection, and the accounts table where roles can be changed.
-
-templates/profile:
-account details and change password form
-
-templates/error:
-displays an error message when an unexpected error or an application issue occurs
-
-templates/drive
-upload forms, breadcrumb and the files and folders table.
-
-share: the share page with the recipient dropdown.
-
-shared: Shared history 
-
-uploads:upload history
-
-
-static/css/app.css:
-Contains the application's styling, layouts, colours, fonts, buttons, forms
-
-static/js/auth.js
-Handles client side authentication related functionality such as login and registration form interactions and their validation
-
-static/js/shell.js 
-background uploads with progress, estimated time, cancel.
-
+templates
+- login, register, error, dashboard, profile.
+- admin pages: Add user, Reset password, Profile configuration (accounts table).
+- drive: upload forms, breadcrumb and the files and folders table.
+- share: the share page with the recipient dropdown.
+- uploads (Upload history), shared (Shared history), share-reports (Share reports).
+- fragments/layout (head, top bar, sidebar, icons), fragments/tables (history and report tables), fragments/pagination (filter bar, Export as CSV, pager).
+static
+- css/app.css: layout, colours, fonts, buttons, forms, tables, responsive rules.
+- js/auth.js: password show/hide and live validation on login and register.
+- js/shell.js: confirm dialogs, auto-submitting selects, menu keys, background uploads with progress, time left and cancel, and staying on the page while an upload runs.
 
 Dataflow Diagram
                  USER
@@ -261,7 +297,7 @@ Dataflow Diagram
         |                    |
         |____________________|
                   ∇
-   AUTH / PROFILE / DASHBOARD CONTROLLERS
+CONTROLLERS: Auth, Dashboard, Profile, Drive, History
                   |
                   ∇
 SERVICES: UserService, FileService, ShareService
