@@ -893,6 +893,10 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
 .recent-card[data-ext="ts"] .art-file, .recent-card[data-ext="tsx"] .art-file, .recent-card[data-ext="js"] .art-file { --ext: #7c3aed; }
 
 
+.kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem 1.5rem; margin: 0 0 1.4rem; }
+.kv dt { font-size: .82rem; color: var(--ink-2); margin-bottom: .3rem; }
+.kv dd { margin: 0; font-weight: 600; color: var(--ink); }
+
 .toast {
     position: relative;
     overflow: hidden;

@@ -6,7 +6,32 @@
 <main class="content">
     <div class="container">
         <h1 class="page-title">Profile management</h1>
-        <div th:if="${error}" class="alert alert-error" role="alert" th:text="${error}">Error</div>
+        
+                <section class="card card-narrow">
+            <div class="card-title">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('user')}"></svg></span>
+                <h2>Your account</h2>
+            </div>
+
+            <dl class="kv">
+                <div>
+                    <dt>Username</dt>
+                    <dd th:text="${username}">reshma</dd>
+                </div>
+                <div>
+                    <dt>Account status</dt>
+                    <dd><span class="pill" th:classappend="${enabled} ? 'ok' : 'danger'"
+                              th:text="${enabled} ? 'Enabled' : 'Disabled'">Enabled</span></dd>
+                </div>
+            </dl>
+
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-ghost">
+                    <svg th:replace="~{fragments/layout :: icon('logout')}"></svg>
+                    Log out
+                </button>
+            </form>
+        </section>
 
         <section class="card card-narrow">
             <div class="card-title">

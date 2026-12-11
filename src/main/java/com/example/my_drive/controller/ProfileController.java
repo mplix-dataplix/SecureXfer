@@ -1,7 +1,7 @@
 package com.example.my_drive.controller;
 
 
-//import com.example.my_drive.model.User;
+import com.example.my_drive.model.User;
 import com.example.my_drive.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,26 +22,32 @@ public class ProfileController {
         this.userService=userService;
     }
 
-    @GetMapping("/profile")
-    public String showProfile(Authentication authentication,Model model) {
-        model.addAttribute("username",authentication.getName());
+       @GetMapping("/profile")
+    public String showProfile(Authentication authentication, Model model) {
+        addProfile(authentication, model);
         return "profile";
     }
 
     @PostMapping("/profile/password")
-    public String changePassword(Authentication authentication,HttpServletRequest request,HttpServletResponse response,@RequestParam(defaultValue = "") String currentPassword,@RequestParam(defaultValue = "") String newPassword,@RequestParam(defaultValue = "") String confirmNewPassword,Model model) 
-    {
-        String error=userService.changePassword(authentication.getName(),currentPassword,newPassword,confirmNewPassword);
-        if(error!=null) 
-        {
-            model.addAttribute("username",authentication.getName());
-            model.addAttribute("error",error);
+    public String changePassword(Authentication authentication, HttpServletRequest request, HttpServletResponse response,
+                                 @RequestParam(defaultValue = "") String currentPassword,
+                                 @RequestParam(defaultValue = "") String newPassword,
+                                 @RequestParam(defaultValue = "") String confirmNewPassword,
+                                 Model model) {
+        String error = userService.changePassword(authentication.getName(), currentPassword, newPassword, confirmNewPassword);
+        if (error != null) {
+            addProfile(authentication, model);
+            model.addAttribute("error", error);      // shown as a toast by the layout
             return "profile";
         }
-        
-        new SecurityContextLogoutHandler().logout(request,response,authentication);
+
+        new SecurityContextLogoutHandler().logout(request, response, authentication);
         return "redirect:/login?passwordChanged";
     }
 
-    
+    private void addProfile(Authentication authentication, Model model) {
+        User user = userService.findByUsername(authentication.getName());
+        model.addAttribute("username", authentication.getName());
+        model.addAttribute("enabled", user != null && !user.isLocked());
+    }
 }
