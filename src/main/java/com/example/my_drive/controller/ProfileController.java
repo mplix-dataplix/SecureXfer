@@ -48,6 +48,6 @@ public class ProfileController {
     private void addProfile(Authentication authentication, Model model) {
         User user = userService.findByUsername(authentication.getName());
         model.addAttribute("username", authentication.getName());
-        model.addAttribute("enabled", user != null && !user.isLocked());
+        model.addAttribute("enabled", user != null && user.isEnabled());
     }
 }

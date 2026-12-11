@@ -14,9 +14,22 @@ CREATE TABLE IF NOT EXISTS users (
     username      VARCHAR(30)  NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
     role          VARCHAR(10)  NOT NULL DEFAULT 'USER',
-    locked        BOOLEAN      NOT NULL DEFAULT FALSE, 
+    enabled       BOOLEAN      NOT NULL DEFAULT TRUE,                 -- FALSE = disabled, cannot sign in
+    in_path       VARCHAR(1024) NOT NULL DEFAULT '',                  -- full path of the in folder
+    out_path      VARCHAR(1024) NOT NULL DEFAULT '',                  -- full path of the out folder
+    min_size      BIGINT        NOT NULL DEFAULT 1024,                -- 1 KB
+    max_size      BIGINT        NOT NULL DEFAULT 1073741824,          -- 1 GB
+    allowed_extensions VARCHAR(1000) NOT NULL DEFAULT '',
+    blocked_extensions VARCHAR(1000) NOT NULL DEFAULT '',
     created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_users_role CHECK (role IN ('ADMIN', 'USER'))
+);
+
+CREATE TABLE IF NOT EXISTS user_protocols (
+    user_id  VARCHAR(36) NOT NULL,
+    protocol VARCHAR(20) NOT NULL,
+    PRIMARY KEY (user_id, protocol),
+    CONSTRAINT fk_protocols_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
 USE my_drive;

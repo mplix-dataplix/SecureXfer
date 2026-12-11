@@ -6,6 +6,7 @@ import com.example.my_drive.model.Crumb;
 import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.FileUpload;
+import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,7 +39,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -96,6 +99,10 @@ public class FileService {
     private final String outDirName;
     private final String autoDirName;
 
+    /** One-off clean-up, off by default: set app.cleanup.below-min-size=true, start once, then turn it off. */
+    @Value("${app.cleanup.below-min-size:false}")
+    private boolean cleanupBelowMinSize;
+
     public FileService(FileDAO fileDAO, UserDAO userDAO,
                        @Value("${file.storage.location:uploads}") String storageLocation,
                        @Value("${file.upload-indir:in}") String inDir,
@@ -120,16 +127,84 @@ public class FileService {
         return !RESERVED_NAMES.contains(stem.toLowerCase(Locale.ROOT));
     }
 
-    /** Creates uploads/username/in, out and auto. Best effort: a problem is logged, not thrown. */
-    public void ensureUserFolders(String username) {
+    /**
+     * Creates uploads/username/in and out for everyone, and auto for admins only.
+     * Best effort: a problem is logged, not thrown.
+     */
+    public void ensureUserFolders(String username, Role role) {
         try {
             Path root = userRoot(username);
             Files.createDirectories(root.resolve(inDirName));
             Files.createDirectories(root.resolve(outDirName));
-            Files.createDirectories(root.resolve(autoDirName));
+            if (role == Role.ADMIN) {
+                Files.createDirectories(root.resolve(autoDirName));
+            }
         } catch (IOException | RuntimeException e) {
             log.warn("Could not create the folders of {}", username, e);
         }
+    }
+
+    /** The full paths of a new account's in and out folders, as saved in the users table: { in, out }. */
+    public String[] accountPaths(String username) {
+        try {
+            Path root = userRoot(username);
+            return new String[]{root.resolve(inDirName).toString(), root.resolve(outDirName).toString()};
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid storage location", e);
+        }
+    }
+
+    /**
+     * Brings an account's folders in line with its role and saves the full in / out paths in the users
+     * table. Admins get auto; for everyone else an empty auto folder is removed (one that still holds
+     * files is left alone and logged). Safe to run again.
+     */
+    public void syncUserFolders(String userId) {
+        User user = userDAO.findById(userId);
+        if (user == null) return;
+        try {
+            Path root = userRoot(user.getUsername());
+            ensureUserFolders(user.getUsername(), user.getRole());
+            if (user.getRole() != Role.ADMIN) removeAutoFolder(user.getUsername(), root);
+
+            String in = root.resolve(inDirName).toString();
+            String out = root.resolve(outDirName).toString();
+            if (!in.equals(user.getInPath()) || !out.equals(user.getOutPath())) {
+                userDAO.updatePaths(userId, in, out);
+            }
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not sync the folders of {}", user.getUsername(), e);
+        }
+    }
+
+    /** Removes uploads/username/auto when it holds no files. */
+    private void removeAutoFolder(String username, Path root) {
+        Path auto = root.resolve(autoDirName);
+        if (!Files.isDirectory(auto)) return;
+        try {
+            boolean hasFiles;
+            try (Stream<Path> walk = Files.walk(auto)) {
+                hasFiles = walk.anyMatch(Files::isRegularFile);
+            }
+            if (hasFiles) {
+                log.warn("{} is not an admin, but its auto folder still holds files, so it was left in place: {}",
+                        username, auto);
+                return;
+            }
+            deleteTree(auto);
+            log.info("Removed the empty auto folder of {} (not an admin)", username);
+        } catch (IOException | RuntimeException e) {
+            log.warn("Could not remove the auto folder of {}", username, e);
+        }
+    }
+
+    private Role roleOf(String userId) {
+        User user = userDAO.findById(userId);
+        return user == null ? Role.USER : user.getRole();
+    }
+
+    private boolean isAdmin(String userId) {
+        return roleOf(userId) == Role.ADMIN;
     }
 
     /** Renames uploads/oldName to uploads/newName and fixes the saved paths. Returns an error message, or null. */
@@ -143,7 +218,7 @@ public class FileService {
                 Files.move(from, to);
                 fileDAO.rewritePathPrefix(userId, from.toString(), to.toString());
             }
-            ensureUserFolders(newName);
+            ensureUserFolders(newName, roleOf(userId));
             return null;
         } catch (IOException | RuntimeException e) {
             log.error("Could not rename the storage folder {} to {}", oldName, newName, e);
@@ -180,7 +255,7 @@ public class FileService {
     }
 
     /**
-     * On start-up: gives every account its in / out / auto folders, and moves files saved by the
+     * On start-up: gives every account its folders (auto for admins only), saves their paths, and moves files saved by the
      * older layout (uploads/&lt;user-uuid&gt;/...) into uploads/&lt;username&gt;/in. Safe to run again.
      */
     @EventListener(ApplicationReadyEvent.class)
@@ -189,11 +264,33 @@ public class FileService {
         for (String[] account : userDAO.findAllIdAndUsername()) {
             try {
                 migrateLegacyStorage(account[0], account[1]);
-                ensureUserFolders(account[1]);
+                syncUserFolders(account[0]);
             } catch (IOException | RuntimeException e) {
                 log.warn("Could not prepare the storage of {}", account[1], e);
             }
         }
+        if (cleanupBelowMinSize) removeFilesBelowMinSize();
+    }
+
+    /**
+     * Deletes every file smaller than its owner's minimum size (users.min_size, 1 KB by default):
+     * the database row, the file on disk, and any share of that file (ON DELETE CASCADE).
+     */
+    private void removeFilesBelowMinSize() {
+        int removed = 0;
+        for (String[] account : userDAO.findAllIdAndUsername()) {
+            User user = userDAO.findById(account[0]);
+            if (user == null) continue;
+            for (FileUpload file : fileDAO.findSmallerThan(user.getUserId(), user.getMinSize())) {
+                if (fileDAO.deleteByUploadIdAndUserId(file.getUploadId(), user.getUserId()) == 1) {
+                    removeFromDisk(file, user.getUserId());
+                    log.info("Deleted {} ({} bytes) of {}: below the minimum size of {} bytes",
+                            file.getFileName(), file.getFileSize(), user.getUsername(), user.getMinSize());
+                    removed++;
+                }
+            }
+        }
+        log.info("Clean-up finished: {} file(s) below the minimum size deleted", removed);
     }
 
     private void migrateLegacyStorage(String userId, String username) throws IOException {
@@ -356,6 +453,7 @@ public class FileService {
     private Target targetFor(String userId, String parentKey) {
         Location loc = parse(parentKey);
         if (loc == null) return new Target(AREA_ROOT, null, "");           // blank: the top level
+        if (AREA_AUTO.equals(loc.area()) && !isAdmin(userId)) throw new IllegalArgumentException("Folder not found.");
         if (loc.folderId() == null) return new Target(loc.area(), null, "");
         List<FileUpload> existing = fileDAO.findByFolderIdAndUserId(loc.folderId(), userId);
         if (existing.isEmpty()) throw new IllegalArgumentException("Folder not found.");
@@ -366,6 +464,14 @@ public class FileService {
     private int storeAll(List<Pending> pending, String userId, String ip, String area, String folderId)
             throws IOException {
         if (pending.isEmpty()) throw new IllegalArgumentException("Select at least one file.");
+        User owner = userDAO.findById(userId);
+        for (Pending p : pending) {                       // check every file first, so nothing is half-saved
+            try {
+                enforceLimits(owner, p.fileName(), p.file().getSize());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(p.fileName() + ": " + e.getMessage());
+            }
+        }
         Path areaDir = areaDirectory(userId, area);
         for (Pending p : pending) {
             store(p, areaDir, userId, ip, folderId);
@@ -506,6 +612,7 @@ public class FileService {
     public String nearestExistingPath(String userId, String path) {
         Location loc = parse(path);
         if (loc == null) return "";
+        if (AREA_AUTO.equals(loc.area()) && !isAdmin(userId)) return "";     // auto belongs to admins
         if (loc.folderId() == null) return loc.area();
         List<FileUpload> all = fileDAO.findByFolderIdAndUserId(loc.folderId(), userId);
         if (all.isEmpty()) return loc.area();
@@ -553,7 +660,7 @@ public class FileService {
             if (loc == null) {
                 pinned.add(systemFolder(AREA_IN, inCount));
                 pinned.add(systemFolder(AREA_OUT, outCount));
-                pinned.add(systemFolder(AREA_AUTO, autoCount));
+                if (isAdmin(userId)) pinned.add(systemFolder(AREA_AUTO, autoCount));
             }
         } else {
             List<FileUpload> all = fileDAO.findByFolderIdAndUserId(loc.folderId(), userId);
@@ -893,6 +1000,45 @@ public class FileService {
         return path;
     }
 
+    /**
+     * Applies the account's own rules (users table): minimum and maximum size, blocked extensions and,
+     * when the list is not empty, the only extensions allowed. Blocked wins over allowed.
+     * The message starts with the problem, without the file name: callers add the name where needed.
+     */
+    private static void enforceLimits(User user, String fileName, long size) {
+        if (user == null) return;
+        if (size < user.getMinSize()) {
+            throw new IllegalArgumentException("File is too small (minimum " + humanSize(user.getMinSize()) + ").");
+        }
+        if (size > user.getMaxSize()) {
+            throw new IllegalArgumentException("File is too large (maximum " + humanSize(user.getMaxSize()) + ").");
+        }
+        int dot = fileName.lastIndexOf('.');
+        String ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+
+        Set<String> blocked = parseExtensions(user.getBlockedExtensions());
+        if (!ext.isEmpty() && blocked.contains(ext)) {
+            throw new IllegalArgumentException("." + ext + " files are not allowed.");
+        }
+        Set<String> allowed = parseExtensions(user.getAllowedExtensions());
+        if (!allowed.isEmpty() && !allowed.contains(ext)) {
+            String list = allowed.stream().map(e -> "." + e).collect(Collectors.joining(", "));
+            throw new IllegalArgumentException("Only " + list + " files are allowed.");
+        }
+    }
+
+    /** "PDF, .png;jpg" becomes {jpg, pdf, png}: lower case, no dots, no blanks. */
+    private static Set<String> parseExtensions(String list) {
+        Set<String> result = new TreeSet<>();
+        if (list == null) return result;
+        for (String part : list.split("[,;\\s]+")) {
+            String ext = part.trim().toLowerCase(Locale.ROOT);
+            while (ext.startsWith(".")) ext = ext.substring(1);
+            if (!ext.isEmpty()) result.add(ext);
+        }
+        return result;
+    }
+
     private static String checkName(String name) {
         if (name == null || name.isBlank() || name.length() > MAX_NAME_LENGTH
                 || name.equals(".") || name.equals("..")
@@ -947,7 +1093,9 @@ public class FileService {
             throw new IllegalArgumentException("Folder path is too long.");
         }
         if (newTopLevelFolder(target)) rejectReservedName(directory);
-        store(new Pending(file, checkName(path.substring(slash + 1)), directory),
+        String name = checkName(path.substring(slash + 1));
+        enforceLimits(userDAO.findById(userId), name, file.getSize());
+        store(new Pending(file, name, directory),
                 areaDirectory(userId, target.area()), userId, ip, folderId);
     }
 

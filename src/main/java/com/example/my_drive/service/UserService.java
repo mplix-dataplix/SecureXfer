@@ -79,8 +79,9 @@ public class UserService implements UserDetailsService {
         
 
         try {
-            userDAO.save(new User(UUID.randomUUID().toString(),name,passwordEncoder.encode(password),role));
-             fileService.ensureUserFolders(name);
+            String[] dirs=fileService.accountPaths(name);     // full paths of in and out
+            userDAO.save(new User(UUID.randomUUID().toString(),name,passwordEncoder.encode(password),role,dirs[0],dirs[1]));
+            fileService.ensureUserFolders(name,role);          // in and out; auto for admins only
             return null;
         } 
         catch (DataIntegrityViolationException duplicate) 
@@ -122,7 +123,7 @@ public class UserService implements UserDetailsService {
         }
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getUsername()).password(user.getPassword()).roles(user.getRole().name())
-                .accountLocked(user.isLocked()).build();
+                .accountLocked(!user.isEnabled()).build();
     }
 
 
@@ -183,7 +184,7 @@ public class UserService implements UserDetailsService {
         if (target == null)
             return "That account no longer exists.";
 
-        userDAO.setLocked(targetUserId, locked);
+        userDAO.setEnabled(targetUserId, !locked);
         if (locked)
             endSessions(target.getUsername());      // they are signed out straight away
         return null;
@@ -221,6 +222,7 @@ public class UserService implements UserDetailsService {
             if (renamed) fileService.renameUserStorage(targetUserId, name, target.getUsername());
             return "That username is already taken.";
         }
+        fileService.syncUserFolders(targetUserId);  // new paths, and auto added or removed for the new role
         endSessions(target.getUsername());          // they sign in again with the new details
         return null;
     }

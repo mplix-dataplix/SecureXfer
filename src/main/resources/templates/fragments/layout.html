@@ -110,7 +110,7 @@
             <div class="side-sub" th:if="${active == 'drive'}" th:with="drive=${navBase} + '/drive'">
                 <a th:href="@{${drive}(path='in')}">in</a>
                 <a th:href="@{${drive}(path='out')}">out</a>
-                <a th:href="@{${drive}(path='auto')}">auto</a>
+                <a th:if="${isAdmin}" th:href="@{${drive}(path='auto')}">auto</a>
             </div>
             <a class="side-link" title="Upload history" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('upload')}"></svg>

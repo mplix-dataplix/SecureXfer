@@ -7,6 +7,7 @@ import com.example.my_drive.model.UserRow;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.util.List;
 
@@ -14,10 +15,17 @@ import java.util.List;
 public class UserDAO {
 
     private static final RowMapper<User> USER_MAPPER=(rs, rowNum) ->
-            new User(rs.getString("user_id"),rs.getString("username"),rs.getString("password_hash"),Role.valueOf(rs.getString("role")),rs.getBoolean("locked"));
+            new User(rs.getString("user_id"),rs.getString("username"),rs.getString("password_hash"),
+                    Role.valueOf(rs.getString("role")),rs.getBoolean("enabled"),
+                    rs.getString("in_path"),rs.getString("out_path"),
+                    rs.getLong("min_size"),rs.getLong("max_size"),
+                    rs.getString("allowed_extensions"),rs.getString("blocked_extensions"));
 
-   
-    private static final String COLUMNS="user_id, username, password_hash, role, locked";
+    private static final String COLUMNS="user_id, username, password_hash, role, enabled, in_path, out_path, "
+            + "min_size, max_size, allowed_extensions, blocked_extensions";
+
+    /** Every new account is added to this protocol. */
+    public static final String DEFAULT_PROTOCOL="HTTP";
     private final JdbcTemplate jdbcTemplate;
 
 
@@ -40,16 +48,16 @@ public class UserDAO {
 
     public List<UserRow> findAllRows() {
         return jdbcTemplate.query(
-                "select user_id, username, role, locked, created_at from users order by username",
+                "select user_id, username, role, enabled, created_at from users order by username",
                 (rs, rowNum) -> {
                     Timestamp created = rs.getTimestamp("created_at");
                     return new UserRow(rs.getString("user_id"), rs.getString("username"), rs.getString("role"),
-                            rs.getBoolean("locked"), created == null ? null : created.toLocalDateTime());
+                            !rs.getBoolean("enabled"), created == null ? null : created.toLocalDateTime());
                 });
     }
 
-    public void setLocked(String userId, boolean locked) {
-        jdbcTemplate.update("update users set locked = ? where user_id = ?", locked, userId);
+    public void setEnabled(String userId, boolean enabled) {
+        jdbcTemplate.update("update users set enabled = ? where user_id = ?", enabled, userId);
     }
 
     public void updateProfile(String userId, String username, String role) {
@@ -76,9 +84,31 @@ public class UserDAO {
 
 
 
+    /** Saves the account and adds it to the HTTP protocol, both or neither. */
+    @Transactional
     public void save(User user)
      {
-        jdbcTemplate.update("insert into users (user_id, username, password_hash, role) values (?, ?, ?, ?)",user.getUserId(),user.getUsername(),user.getPassword(),user.getRole().name());
+        jdbcTemplate.update("insert into users (user_id, username, password_hash, role, in_path, out_path, "
+                        + "min_size, max_size, allowed_extensions, blocked_extensions) "
+                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                user.getUserId(),user.getUsername(),user.getPassword(),user.getRole().name(),
+                user.getInPath(),user.getOutPath(),user.getMinSize(),user.getMaxSize(),
+                user.getAllowedExtensions(),user.getBlockedExtensions());
+        addProtocol(user.getUserId(),DEFAULT_PROTOCOL);
+    }
+
+    public void addProtocol(String userId,String protocol) {
+        jdbcTemplate.update("insert ignore into user_protocols (user_id, protocol) values (?, ?)",userId,protocol);
+    }
+
+    public List<String> findProtocols(String userId) {
+        return jdbcTemplate.queryForList("select protocol from user_protocols where user_id = ? order by protocol",
+                String.class,userId);
+    }
+
+    /** The full paths of the in and out folders. */
+    public void updatePaths(String userId,String inPath,String outPath) {
+        jdbcTemplate.update("update users set in_path = ?, out_path = ? where user_id = ?",inPath,outPath,userId);
     }
 
         public List<String[]> findAllIdAndUsername() {

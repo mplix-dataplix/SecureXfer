@@ -88,6 +88,13 @@ public class FileDAO {
         return files.isEmpty() ? null : files.get(0);
     }
 
+    /** Files of one user that are smaller than the given size (in bytes). */
+    public List<FileUpload> findSmallerThan(String userId, long minSize) {
+        return jdbcTemplate.query(
+                "select " + COLUMNS + " from files where user_id = ? and file_size < ? order by upload_id",
+                MAPPER, userId, minSize);
+    }
+
     public int deleteByUploadIdAndUserId(long uploadId, String userId) {
         return jdbcTemplate.update("delete from files where upload_id = ? and user_id = ?", uploadId, userId);
     }
