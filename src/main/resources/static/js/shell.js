@@ -31,6 +31,18 @@
         }
     });
 
+        /* ------------------------------------------------ delete dialogs */
+    // Trash button opens its <dialog>; Cancel or a click on the backdrop closes it. Esc works natively.
+    document.addEventListener('click', (e) => {
+        const open = e.target.closest('[data-dialog-open]');
+        if (open) {
+            document.getElementById(open.dataset.dialogOpen)?.showModal();
+        } else if (e.target.closest('[data-dialog-close]')) {
+            e.target.closest('dialog')?.close();
+        } else if (e.target instanceof HTMLDialogElement) {
+            e.target.close();                     // click on the dimmed backdrop
+        }
+    });
     const panel = $('uploadPanel');
     if (!panel) return;            // login, register and error pages have no upload panel
 
