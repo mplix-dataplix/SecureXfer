@@ -36,6 +36,7 @@ public class UserService implements UserDetailsService {
     private static final int MAX_PASSWORD_BYTES =72; 
     private static final Pattern EXTENSION = Pattern.compile("[a-z0-9]{1,15}");
     private static final Pattern SIZE_NUMBER = Pattern.compile("\\d{1,15}(\\.\\d{1,6})?");
+    private static final String HTTP = "HTTP";
 
     private final UserDAO userDAO;
     private final PasswordEncoder passwordEncoder;
@@ -130,9 +131,12 @@ public class UserService implements UserDetailsService {
             {
             throw new UsernameNotFoundException("Unknown user");
         }
+        boolean httpAllowed = userDAO.findProtocols(user.getUserId()).contains(HTTP);
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getUsername()).password(user.getPassword()).roles(user.getRole().name())
-                .accountLocked(!user.isEnabled()).build();
+                .accountLocked(!user.isEnabled())
+                .disabled(!httpAllowed)               // no HTTP = cannot sign in to the website
+                .build();
     }
 
 
@@ -287,7 +291,10 @@ public UserSettingsForm settingsFor(User user) {
 
 /** Saves username, role, protocols, extensions and size limits. Returns an error message, or null on success. */
 public String updateAccountSettings(String adminUserId, String targetUserId, UserSettingsForm form) {
-    if (targetUserId.equals(adminUserId))
+    User target = userDAO.findById(targetUserId);
+    if (target == null)
+        return "That account no longer exists.";
+        if (targetUserId.equals(adminUserId))
         return "You can't edit your own account here.";
     if (userDAO.findById(targetUserId) == null)
         return "That account no longer exists.";
@@ -321,7 +328,10 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
     if (error != null)
         return error;
 
+    List<String> before = userDAO.findProtocols(targetUserId);
     userDAO.saveSettings(targetUserId, protocols, min, max, String.join(",", allowed), String.join(",", blocked));
+    if (before.contains(HTTP) && !protocols.contains(HTTP))
+        endSessions(target.getUsername());        // signed out straight away
     return null;
 }
 

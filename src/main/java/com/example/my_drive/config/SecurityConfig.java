@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.AuthenticationException;
@@ -104,7 +105,9 @@ public class SecurityConfig {
 
 
     private void loginFailed(HttpServletRequest request, HttpServletResponse response,AuthenticationException ex) throws IOException {
-        String reason = ex instanceof LockedException ? "accountLocked" : "error";
+        String reason = ex instanceof LockedException ? "accountLocked"
+        : ex instanceof DisabledException ? "httpDisabled"
+        : "error";
         response.sendRedirect(request.getContextPath() + "/login?" + reason);
     }
 
