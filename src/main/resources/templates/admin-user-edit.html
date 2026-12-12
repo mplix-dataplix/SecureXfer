@@ -41,9 +41,7 @@
 
             <section class="card">
                 <h2 class="ue-title">Allowed protocols</h2>
-                String reason = ex instanceof LockedException ? "accountLocked"
-        : ex instanceof DisabledException ? "httpDisabled"
-        : "error";
+                <p class="hint">Tap to switch a protocol on or off. At least one is needed. Without HTTP the person can't sign in to the website and is signed out at once.</p>
                 <div class="ue-protocols" role="group" aria-label="Allowed protocols">
                     <label class="ue-proto" th:each="p : ${protocolOptions}">
                         <input type="checkbox" th:field="*{protocols}" th:value="${p}">
