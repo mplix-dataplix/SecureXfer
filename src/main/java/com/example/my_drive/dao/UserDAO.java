@@ -6,8 +6,13 @@ import com.example.my_drive.model.UserRow;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.Statement;
+import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.util.List;
 
@@ -41,10 +46,16 @@ public class UserDAO {
         return users.isEmpty() ? null:users.get(0);
     }
 
+    private static boolean isId(String id) {
+        return id != null && id.matches("\\d{1,18}");
+    }
+
     public User findById(String userId) {
+        if (!isId(userId)) return null;
         List<User> users = jdbcTemplate.query("select " + COLUMNS + " from users where user_id = ?", USER_MAPPER, userId);
         return users.isEmpty() ? null : users.get(0);
     }
+
 
     public List<UserRow> findAllRows() {
         return jdbcTemplate.query(
@@ -77,6 +88,7 @@ public class UserDAO {
     }
 
     public boolean exists(String userId) {
+        if (!isId(userId)) return false;
         Integer count = jdbcTemplate.queryForObject(
                 "select count(*) from users where user_id = ?", Integer.class, userId);
         return count != null && count > 0;
@@ -84,19 +96,31 @@ public class UserDAO {
 
 
 
-    /** Saves the account and adds it to the HTTP protocol, both or neither. */
+    /** Saves the account and adds it to the HTTP protocol, both or neither. Returns the new id. */
     @Transactional
-    public void save(User user)
-     {
-        jdbcTemplate.update("insert into users (user_id, username, password_hash, role, in_path, out_path, "
-                        + "min_size, max_size, allowed_extensions, blocked_extensions) "
-                        + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                user.getUserId(),user.getUsername(),user.getPassword(),user.getRole().name(),
-                user.getInPath(),user.getOutPath(),user.getMinSize(),user.getMaxSize(),
-                user.getAllowedExtensions(),user.getBlockedExtensions());
-        addProtocol(user.getUserId(),DEFAULT_PROTOCOL);
+    public String save(User user) {
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbcTemplate.update(con -> {
+            PreparedStatement ps = con.prepareStatement(
+                    "insert into users (username, password_hash, role, in_path, out_path, "
+                            + "min_size, max_size, allowed_extensions, blocked_extensions) "
+                            + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, user.getUsername());
+            ps.setString(2, user.getPassword());
+            ps.setString(3, user.getRole().name());
+            ps.setString(4, user.getInPath());
+            ps.setString(5, user.getOutPath());
+            ps.setLong(6, user.getMinSize());
+            ps.setLong(7, user.getMaxSize());
+            ps.setString(8, user.getAllowedExtensions());
+            ps.setString(9, user.getBlockedExtensions());
+            return ps;
+        }, keys);
+        String userId = String.valueOf(keys.getKey().longValue());
+        addProtocol(userId, DEFAULT_PROTOCOL);
+        return userId;
     }
-
     public void addProtocol(String userId,String protocol) {
         jdbcTemplate.update("insert ignore into user_protocols (user_id, protocol) values (?, ?)",userId,protocol);
     }

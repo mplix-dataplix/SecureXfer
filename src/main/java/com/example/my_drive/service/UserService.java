@@ -90,7 +90,7 @@ public class UserService implements UserDetailsService {
 
         try {
             String[] dirs=fileService.accountPaths(name);     // full paths of in and out
-            userDAO.save(new User(UUID.randomUUID().toString(),name,passwordEncoder.encode(password),role,dirs[0],dirs[1]));
+            userDAO.save(new User(null, name, passwordEncoder.encode(password), role, dirs[0], dirs[1]));
             fileService.ensureUserFolders(name,role);          // in and out; auto for admins only
             return null;
         } 

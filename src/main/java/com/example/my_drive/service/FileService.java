@@ -226,18 +226,11 @@ public class FileService {
         }
     }
 
-    /** Removes everything a user stored on disk. Best effort: a problem is logged, not thrown. */
     public void deleteUserStorage(String userId, String username) {
         try {
             deleteTree(userRoot(username));
         } catch (IOException | RuntimeException e) {
             log.warn("Could not remove the storage of {}", username, e);
-        }
-        try {
-            Path legacy = storageRoot.resolve(userId).normalize();     // the old uploads/<uuid> layout
-            if (legacy.startsWith(storageRoot) && !legacy.equals(storageRoot)) deleteTree(legacy);
-        } catch (IOException | RuntimeException e) {
-            log.warn("Could not remove the old storage of user {}", userId, e);
         }
     }
 
@@ -263,9 +256,8 @@ public class FileService {
     public void prepareStorage() {
         for (String[] account : userDAO.findAllIdAndUsername()) {
             try {
-                migrateLegacyStorage(account[0], account[1]);
                 syncUserFolders(account[0]);
-            } catch (IOException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 log.warn("Could not prepare the storage of {}", account[1], e);
             }
         }
@@ -293,15 +285,6 @@ public class FileService {
         log.info("Clean-up finished: {} file(s) below the minimum size deleted", removed);
     }
 
-    private void migrateLegacyStorage(String userId, String username) throws IOException {
-        Path legacy = storageRoot.resolve(userId).normalize();
-        if (!legacy.startsWith(storageRoot) || legacy.equals(storageRoot) || !Files.isDirectory(legacy)) return;
-        Path in = userRoot(username).resolve(inDirName);
-        Files.createDirectories(in);
-        mergeMove(legacy, in);
-        int rows = fileDAO.rewritePathPrefix(userId, legacy.toString(), in.toString());
-        log.info("Moved the files of {} into {} ({} records updated)", username, in, rows);
-    }
 
     /** Moves the contents of one folder into another, merging folders and never overwriting a file. */
     private void mergeMove(Path from, Path to) throws IOException {

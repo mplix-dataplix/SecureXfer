@@ -10,7 +10,7 @@ FLUSH PRIVILEGES;
 USE my_drive;
 
 CREATE TABLE IF NOT EXISTS users (
-    user_id       VARCHAR(36)  NOT NULL PRIMARY KEY,
+    user_id       BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,   -- 1, 2, 3 ... made by the database
     username      VARCHAR(30)  NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
     role          VARCHAR(10)  NOT NULL DEFAULT 'USER',
@@ -26,17 +26,16 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS user_protocols (
-    user_id  VARCHAR(36) NOT NULL,
+    user_id  BIGINT      NOT NULL,
     protocol VARCHAR(20) NOT NULL,
     PRIMARY KEY (user_id, protocol),
     CONSTRAINT fk_protocols_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
 );
 
-USE my_drive;
 CREATE TABLE IF NOT EXISTS files (
     upload_id        BIGINT        NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    user_id          VARCHAR(36)   NOT NULL,
-    folder_id        VARCHAR(36)   NULL,
+    user_id          BIGINT        NOT NULL,
+    folder_id        VARCHAR(36)   NULL,                              -- identifies a folder, stays a UUID
     file_name        VARCHAR(255)  NOT NULL,
     stored_file_name VARCHAR(255)  NOT NULL,
     file_path        VARCHAR(1024) NOT NULL,
@@ -52,11 +51,10 @@ CREATE TABLE IF NOT EXISTS files (
     INDEX idx_files_folder (user_id, folder_id)
 );
 
-USE my_drive;
 CREATE TABLE IF NOT EXISTS shares (
     share_id     BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    owner_id     VARCHAR(36)  NOT NULL,
-    recipient_id VARCHAR(36)  NOT NULL,
+    owner_id     BIGINT       NOT NULL,
+    recipient_id BIGINT       NOT NULL,
     kind         VARCHAR(6)   NOT NULL,
     upload_id    BIGINT       NULL,
     folder_key   VARCHAR(540) NULL,
