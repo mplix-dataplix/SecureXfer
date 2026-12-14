@@ -3,7 +3,6 @@ package com.example.my_drive.service;
 import com.example.my_drive.dao.FileDAO;
 import com.example.my_drive.dao.ShareDAO;
 import com.example.my_drive.dao.UserDAO;
-import com.example.my_drive.model.Crumb;
 import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.FileUpload;
@@ -655,15 +654,7 @@ public class FileService {
         List<Entry> entries = root == null ? List.of() : entriesOf(user.getUsername(), root);
         String here = cleanKey(key);
 
-        List<Crumb> crumbs = new ArrayList<>();
-        crumbs.add(new Crumb("My files", ""));
-        StringBuilder walked = new StringBuilder();
-        for (String segment : here.isEmpty() ? new String[0] : here.split("/")) {
-            if (walked.length() > 0) walked.append('/');
-            walked.append(segment);
-            crumbs.add(new Crumb(segment, walked.toString()));
-        }
-
+        
         int inCount = 0;
         int outCount = 0;
         int autoCount = 0;
@@ -702,7 +693,7 @@ public class FileService {
 
         List<DriveItem> items = new ArrayList<>(pinned);
         items.addAll(rest);
-        return new DriveView(items, crumbs);
+        return new DriveView(items, here);
     }
 
     /**

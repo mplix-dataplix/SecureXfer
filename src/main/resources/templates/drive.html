@@ -3,8 +3,7 @@
 <head th:replace="~{fragments/layout :: head('My Drive')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('drive')}"></th:block>
-<!--/* Order on the page: header with the Upload File menu; then, on the top level only, the most recent files and
-     folders (uploaded or shared) as big equal cards; then one table with everything, including the folders in, out and auto. */-->
+
 <main class="content"
       th:with="drive=${navBase} + '/drive',
                folders=${items.?[folder]},
@@ -64,19 +63,16 @@
        
         <nav class="breadcrumb" aria-label="Breadcrumb">
             <ol>
-                <li th:each="crumb, st : ${crumbs}">
+                <li th:each="p, st : ${trail}">
                     <a th:unless="${st.last}"
-                       th:href="${crumb.path.isEmpty()} ? @{${drive}} : @{${drive}(path=${crumb.path})}"
-                       th:text="${crumb.name}">My files</a>
-                    <span th:if="${st.last}" aria-current="page" th:text="${crumb.name}">main</span>
+                        th:href="${p.isEmpty()} ? @{${drive}} : @{${drive}(path=${p})}"
+                        th:text="${p.isEmpty()} ? 'My files' : ${p.substring(p.lastIndexOf('/') + 1)}">My files</a>
+                    <span th:if="${st.last}" aria-current="page"
+                        th:text="${locationName}">main</span>
                 </li>
             </ol>
         </nav>
 
-        <!--/* 1. Recent: where something was added most recently (uploaded or shared), as big equal cards, newest first.
-             Upload a file into "in" and "in" is the card; a shared item lands in "out" and "out" is the card; a file or folder
-             uploaded at the top level is its own card. Folders show a folder icon and open; files show a file icon and download.
-             Top level only; "recent" is supplied by DriveController. */-->
         <section class="hub-section" th:unless="${#lists.isEmpty(recent)}">
         <!--/* Shared gradients for the folder and file icons below (drawn once, used by every card). */-->
         <svg class="art-defs" width="0" height="0" aria-hidden="true" focusable="false">
