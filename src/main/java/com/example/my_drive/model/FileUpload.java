@@ -2,40 +2,29 @@ package com.example.my_drive.model;
 
 import java.time.LocalDateTime;
 
+/** One row of the files table. */
 public class FileUpload {
 
-    private Long uploadId;
-    private String userId;
-    private String folderId;
-    private String fileName;
-    private String storedFileName;
-    private String filePath;
-    private String relativePath;
-    private long fileSize;
-    private String fileType;
+    private LocalDateTime uploadTimestamp;   // unique linking key, DATETIME(6)
+    private String filename;                 // full path of the file on the server
     private String ipAddress;
+    private String uploadedBy;               // username
+    private long fileSize;
+    private String status;                   // UPLOADED
     private LocalDateTime uploadTime;
 
-    public Long getUploadId() { return uploadId; }
-    public void setUploadId(Long uploadId) { this.uploadId = uploadId; }
-    public String getUserId() { return userId; }
-    public void setUserId(String userId) { this.userId = userId; }
-    public String getFolderId() { return folderId; }
-    public void setFolderId(String folderId) { this.folderId = folderId; }
-    public String getFileName() { return fileName; }
-    public void setFileName(String fileName) { this.fileName = fileName; }
-    public String getStoredFileName() { return storedFileName; }
-    public void setStoredFileName(String storedFileName) { this.storedFileName = storedFileName; }
-    public String getFilePath() { return filePath; }
-    public void setFilePath(String filePath) { this.filePath = filePath; }
-    public String getRelativePath() { return relativePath; }
-    public void setRelativePath(String relativePath) { this.relativePath = relativePath; }
-    public long getFileSize() { return fileSize; }
-    public void setFileSize(long fileSize) { this.fileSize = fileSize; }
-    public String getFileType() { return fileType; }
-    public void setFileType(String fileType) { this.fileType = fileType; }
+    public LocalDateTime getUploadTimestamp() { return uploadTimestamp; }
+    public void setUploadTimestamp(LocalDateTime uploadTimestamp) { this.uploadTimestamp = uploadTimestamp; }
+    public String getFilename() { return filename; }
+    public void setFilename(String filename) { this.filename = filename; }
     public String getIpAddress() { return ipAddress; }
     public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
+    public String getUploadedBy() { return uploadedBy; }
+    public void setUploadedBy(String uploadedBy) { this.uploadedBy = uploadedBy; }
+    public long getFileSize() { return fileSize; }
+    public void setFileSize(long fileSize) { this.fileSize = fileSize; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
     public LocalDateTime getUploadTime() { return uploadTime; }
     public void setUploadTime(LocalDateTime uploadTime) { this.uploadTime = uploadTime; }
 }

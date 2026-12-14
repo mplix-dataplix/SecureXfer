@@ -55,7 +55,7 @@ public class ShareReportController {
                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                          @RequestParam(required = false) String person,
                          @RequestParam(required = false) String within,
-                         @RequestParam(required = false) List<Long> ids,
+                         @RequestParam(required = false) List<String> ids,
                          @RequestParam(required = false) String sort,
                          @RequestParam(required = false) String dir) {
         return CsvExport.download("share-reports",

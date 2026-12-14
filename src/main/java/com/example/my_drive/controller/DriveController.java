@@ -79,7 +79,7 @@ public class DriveController {
 
     @GetMapping("/share")
     public String sharePage(Authentication authentication, HttpServletRequest request,
-                            @RequestParam(required = false) Long file,
+                            @RequestParam(required = false) String file,
                             @RequestParam(required = false) String folder,
                             @RequestParam(defaultValue = "") String path,
                             Model model, RedirectAttributes redirect) {
@@ -97,7 +97,7 @@ public class DriveController {
 
     @PostMapping("/share")
     public String share(Authentication authentication, HttpServletRequest request,
-                        @RequestParam(required = false) Long file,
+                        @RequestParam(required = false) String file,
                         @RequestParam(required = false) String folder,
                         @RequestParam(defaultValue = "") String recipientId,
                         @RequestParam(defaultValue = "") String path,
@@ -108,7 +108,7 @@ public class DriveController {
             return backTo(request, redirect, path);
         }
         redirect.addFlashAttribute("error", error);
-        if (file != null) {
+        if (file != null && !file.isBlank()) {
             redirect.addAttribute("file", file);
         } else if (folder != null) {
             redirect.addAttribute("folder", folder);
@@ -157,7 +157,7 @@ public class DriveController {
    @GetMapping("/download/{uploadId}")
     public ResponseEntity<Resource> download(
             Authentication authentication,
-            @PathVariable long uploadId) {
+            @PathVariable String uploadId) {
 
         String userId = userId(authentication);
 
@@ -187,7 +187,7 @@ public class DriveController {
         }
                 response.setContentType("application/zip");
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, attachment(zip.zipName() + ".zip"));
-        fileService.writeZip(zip, userId, response.getOutputStream());
+        fileService.writeZip(zip, response.getOutputStream());
     }
 
          static MediaType mediaTypeOf(String type) {
@@ -205,7 +205,7 @@ public class DriveController {
 
     @PostMapping("/delete/{uploadId}")
     public String deleteFile(Authentication authentication, HttpServletRequest request,
-                             @PathVariable long uploadId, RedirectAttributes redirect) {
+                             @PathVariable String uploadId, RedirectAttributes redirect) {
         String location = fileService.deleteFile(uploadId, userId(authentication));
         if (location == null) {
             redirect.addFlashAttribute("error", "File not found.");
@@ -222,7 +222,6 @@ public class DriveController {
             String userId = userId(authentication);
             int removed = fileService.deleteFolder(userId, path);
             if (removed > 0) {
-                shareService.removeFolderShares(userId, path);
                 redirect.addFlashAttribute("notice",
                         "Folder deleted (" + removed + (removed == 1 ? " file" : " files") + " removed).");
             } else {
@@ -258,10 +257,9 @@ public class DriveController {
     @ResponseBody
     public ResponseEntity<Map<String, String>> uploadOne(Authentication authentication, HttpServletRequest request,
                                                          @RequestParam("file") MultipartFile file,
-                                                         @RequestParam(defaultValue = "") String parentKey,
-                                                         @RequestParam(defaultValue = "") String newFolderId) {
+                                                         @RequestParam(defaultValue = "") String parentKey) {
         try {
-            fileService.uploadOne(file, userId(authentication), request.getRemoteAddr(), parentKey, newFolderId);
+            fileService.uploadOne(file, userId(authentication), request.getRemoteAddr(), parentKey);
             return ResponseEntity.ok(Map.of("status", "ok"));
         } catch (IllegalArgumentException e) {
             String message = e.getMessage() == null ? "Upload failed." : e.getMessage();

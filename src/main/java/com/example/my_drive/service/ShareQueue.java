@@ -15,7 +15,9 @@ import java.util.concurrent.Executors;
 /**
  * Finishes shares in the background, one at a time, in the order they were requested.
  * A new share is saved as QUEUED; when its turn comes the file or folder is copied into the
- * recipient's out folder and the share becomes SHARED (or FAILED if the copy could not be made).
+ * recipient's out folder and the share becomes SHARED. If the copy cannot be made the share row is
+ * removed again (there is no FAILED status), so the sender can simply share it again.
+ * A share is identified by (recipient, filename).
  */
 @Component
 public class ShareQueue {
@@ -39,14 +41,14 @@ public class ShareQueue {
         this.delayMillis = delayMillis;
     }
 
-    public void submit(long shareId) {
-        worker.execute(() -> complete(shareId));
+    public void submit(String recipient, String filename) {
+        worker.execute(() -> complete(recipient, filename));
     }
 
     /** After a restart, shares that were still waiting go back in the queue. */
     @EventListener(ApplicationReadyEvent.class)
     public void resume() {
-        shareDAO.findQueuedIds().forEach(this::submit);
+        shareDAO.findQueued().forEach(ref -> submit(ref.recipient(), ref.filename()));
     }
 
     @PreDestroy
@@ -54,21 +56,21 @@ public class ShareQueue {
         worker.shutdown();
     }
 
-    private void complete(long shareId) {
+    private void complete(String recipient, String filename) {
         try {
             if (delayMillis > 0) Thread.sleep(delayMillis);
 
-            ShareDAO.CopyJob job = shareDAO.findCopyJob(shareId);
+            ShareDAO.CopyJob job = shareDAO.findCopyJob(recipient, filename);
             if (job == null) return;            // removed meanwhile (file, folder or account deleted)
 
             // Copies the item into the recipient's out folder; throws if it can't, and leaves nothing behind.
-            fileService.copyToOut(job.ownerId(), job.recipientId(), job.uploadId(), job.folderKey());
-            shareDAO.markShared(shareId);
+            fileService.copyToOut(job.sender(), job.recipient(), job.stamp(), job.filename(), job.folder());
+            shareDAO.markShared(recipient, filename);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();     // shutting down: it stays QUEUED and resumes on restart
         } catch (Exception e) {
-            log.warn("Share {} failed", shareId, e);
-            shareDAO.markFailed(shareId);
+            log.warn("Share of {} to {} failed", filename, recipient, e);
+            shareDAO.deleteQueued(recipient, filename);
         }
     }
 }

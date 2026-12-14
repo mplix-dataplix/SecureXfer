@@ -6,23 +6,24 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 
+/** The files table. People are identified by username; files by their upload timestamp. */
 @Repository
 public class FileDAO {
 
+    private static final String COLUMNS =
+            "upload_timestamp, filename, ip_address, uploaded_by, file_size, status, upload_time";
+
     private static final RowMapper<FileUpload> MAPPER = (rs, rowNum) -> {
         FileUpload f = new FileUpload();
-        f.setUploadId(rs.getLong("upload_id"));
-        f.setUserId(rs.getString("user_id"));
-        f.setFolderId(rs.getString("folder_id"));
-        f.setFileName(rs.getString("file_name"));
-        f.setStoredFileName(rs.getString("stored_file_name"));
-        f.setFilePath(rs.getString("file_path"));
-        f.setRelativePath(rs.getString("relative_path"));
-        f.setFileSize(rs.getLong("file_size"));
-        f.setFileType(rs.getString("file_type"));
+        f.setUploadTimestamp(rs.getTimestamp("upload_timestamp").toLocalDateTime());
+        f.setFilename(rs.getString("filename"));
         f.setIpAddress(rs.getString("ip_address"));
+        f.setUploadedBy(rs.getString("uploaded_by"));
+        f.setFileSize(rs.getLong("file_size"));
+        f.setStatus(rs.getString("status"));
         Timestamp time = rs.getTimestamp("upload_time");
         f.setUploadTime(time == null ? null : time.toLocalDateTime());
         return f;
@@ -36,74 +37,56 @@ public class FileDAO {
 
     public int save(FileUpload f) {
         return jdbcTemplate.update(
-                "insert into files (user_id, folder_id, file_name, stored_file_name, file_path, "
-                        + "relative_path, file_size, file_type, ip_address) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                f.getUserId(), f.getFolderId(), f.getFileName(), f.getStoredFileName(), f.getFilePath(),
-                f.getRelativePath(), f.getFileSize(), f.getFileType(), f.getIpAddress());
+                "insert into files (" + COLUMNS + ") values (?, ?, ?, ?, ?, ?, ?)",
+                Timestamp.valueOf(f.getUploadTimestamp()), f.getFilename(), f.getIpAddress(), f.getUploadedBy(),
+                f.getFileSize(), f.getStatus(), Timestamp.valueOf(f.getUploadTime()));
     }
 
-    public List<FileUpload> findByUserId(String userId) {
+    /** Everything one person has, newest first. */
+    public List<FileUpload> findByUploadedBy(String username) {
         return jdbcTemplate.query(
-                "select upload_id, user_id, folder_id, file_name, stored_file_name, file_path, relative_path, "
-                        + "file_size, file_type, ip_address, upload_time from files "
-                        + "where user_id = ? order by upload_time desc, upload_id desc",
-                MAPPER, userId);
+                "select " + COLUMNS + " from files where uploaded_by = ? order by upload_timestamp desc",
+                MAPPER, username);
     }
-        private static final String COLUMNS = "upload_id, user_id, folder_id, file_name, stored_file_name, "
-            + "file_path, relative_path, file_size, file_type, ip_address, upload_time";
 
-        public FileUpload findSharedFile(long shareId, String userId) {
+    public FileUpload findByUploadedByAndTimestamp(String username, LocalDateTime stamp) {
         List<FileUpload> files = jdbcTemplate.query(
-                "select " + COLUMNS + " from files where upload_id = "
-                        + "(select upload_id from shares where share_id = ? "
-                        + "and (owner_id = ? or (recipient_id = ? and status = 'SHARED')))",
-                MAPPER, shareId, userId, userId);
+                "select " + COLUMNS + " from files where uploaded_by = ? and upload_timestamp = ?",
+                MAPPER, username, Timestamp.valueOf(stamp));
         return files.isEmpty() ? null : files.get(0);
     }
 
-        /** After a folder move or rename: swaps the start of every saved path. */
-    public int rewritePathPrefix(String userId, String oldPrefix, String newPrefix) {
+    /** Files of one person that are smaller than the given size (in bytes). */
+    public List<FileUpload> findSmallerThan(String username, long minSize) {
+        return jdbcTemplate.query(
+                "select " + COLUMNS + " from files where uploaded_by = ? and file_size < ? order by upload_timestamp",
+                MAPPER, username, minSize);
+    }
+
+    public int deleteByUploadedByAndTimestamp(String username, LocalDateTime stamp) {
+        return jdbcTemplate.update("delete from files where uploaded_by = ? and upload_timestamp = ?",
+                username, Timestamp.valueOf(stamp));
+    }
+
+    public int deleteByUploadedByAndFilename(String username, String filename) {
+        return jdbcTemplate.update("delete from files where uploaded_by = ? and filename = ?", username, filename);
+    }
+
+    /** After an account folder is renamed: swaps the start of every saved path (prefixes end with "/"). */
+    public int rewritePathPrefix(String oldPrefix, String newPrefix) {
         int len = oldPrefix.codePointCount(0, oldPrefix.length());
         return jdbcTemplate.update(
-                "update files set file_path = concat(?, substring(file_path, ?)) "
-                        + "where user_id = ? and left(file_path, ?) = ?",
-                newPrefix, len + 1, userId, len, oldPrefix);
+                "update files set filename = concat(?, substring(filename, ?)) "
+                        + "where binary left(filename, ?) = binary ?",
+                newPrefix, len + 1, len, oldPrefix);
     }
 
-        public int deleteByUserIdAndFilePath(String userId, String filePath) {
-        return jdbcTemplate.update("delete from files where user_id = ? and file_path = ?", userId, filePath);
-    }
-    
-    public List<FileUpload> findByFolderIdAndUserId(String folderId, String userId) {
-        return jdbcTemplate.query(
-                "select " + COLUMNS + " from files where folder_id = ? and user_id = ? "
-                        + "order by relative_path, file_name",
-                MAPPER, folderId, userId);
-    }
-
-    public FileUpload findByUploadIdAndUserId(long uploadId, String userId) {
-        List<FileUpload> files = jdbcTemplate.query(
-                "select " + COLUMNS + " from files where upload_id = ? and user_id = ?",
-                MAPPER, uploadId, userId);
-        return files.isEmpty() ? null : files.get(0);
-    }
-
-    /** Files of one user that are smaller than the given size (in bytes). */
-    public List<FileUpload> findSmallerThan(String userId, long minSize) {
-        return jdbcTemplate.query(
-                "select " + COLUMNS + " from files where user_id = ? and file_size < ? order by upload_id",
-                MAPPER, userId, minSize);
-    }
-
-    public int deleteByUploadIdAndUserId(long uploadId, String userId) {
-        return jdbcTemplate.update("delete from files where upload_id = ? and user_id = ?", uploadId, userId);
-    }
-
-    public long count(String userId, String status) {
+    /** How many files a person has; with a status, only those with that status. */
+    public long count(String username, String status) {
         Long n = status == null
-                ? jdbcTemplate.queryForObject("select count(*) from files where user_id = ?", Long.class, userId)
-                : jdbcTemplate.queryForObject("select count(*) from files where user_id = ? and status = ?",
-                        Long.class, userId, status);
+                ? jdbcTemplate.queryForObject("select count(*) from files where uploaded_by = ?", Long.class, username)
+                : jdbcTemplate.queryForObject("select count(*) from files where uploaded_by = ? and status = ?",
+                        Long.class, username, status);
         return n == null ? 0 : n;
     }
 }

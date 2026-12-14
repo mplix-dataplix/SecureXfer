@@ -12,9 +12,9 @@ public class DriveItem {
     private LocalDateTime uploadTime;
     private String uploadedText;
     private String ipAddress;
-    private Long uploadId;      // single files
+    private String uploadId;    // single files: the file's upload timestamp as text (Stamp.text)
     private int fileCount;
-        private boolean system;     // built-in folder such as "out": no share / delete / download-zip actions
+    private boolean system;     // built-in folder such as "out": no share / delete / download-zip actions
     private String latestName;   // recent cards only: name of the newest file inside a folder
 
     public String getLatestName() { return latestName; }
@@ -37,8 +37,8 @@ public class DriveItem {
     public void setUploadedText(String uploadedText) { this.uploadedText = uploadedText; }
     public String getIpAddress() { return ipAddress; }
     public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
-    public Long getUploadId() { return uploadId; }
-    public void setUploadId(Long uploadId) { this.uploadId = uploadId; }
+    public String getUploadId() { return uploadId; }
+    public void setUploadId(String uploadId) { this.uploadId = uploadId; }
     public int getFileCount() { return fileCount; }
     public void setFileCount(int fileCount) { this.fileCount = fileCount; }
 }

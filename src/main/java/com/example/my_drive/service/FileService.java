@@ -1,12 +1,14 @@
 package com.example.my_drive.service;
 
 import com.example.my_drive.dao.FileDAO;
+import com.example.my_drive.dao.ShareDAO;
 import com.example.my_drive.dao.UserDAO;
 import com.example.my_drive.model.Crumb;
 import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.FileUpload;
 import com.example.my_drive.model.Role;
+import com.example.my_drive.model.Stamp;
 import com.example.my_drive.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,13 +25,13 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -37,26 +39,24 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Files live on disk as   uploads/&lt;username&gt;/in | out | auto.
+ * Files live on disk as   uploads/&lt;username&gt;/in | out | auto   (and, if you upload there, the top level).
+ * Every file is stored as   &lt;folders&gt;/yyyyMMdd_HHmmss_SSSSSS_&lt;name&gt;   where the timestamp is the file's
+ * upload_timestamp in the files table.
  *
- * Browsing keys (the ?path= of the drive page):
+ * The drive has no folder table: a folder exists because files exist under its path. A browsing key is simply
+ * the path below the account folder, with "/" between parts:
  *   ""                  the top level: the folders in, out, auto, plus whatever is uploaded right here
- *   "&lt;id&gt;/sub"         a folder uploaded at the top level (saved in uploads/&lt;username&gt;/ next to in, out, auto)
- *   "in" / "auto"       the top of that folder
- *   "in/&lt;id&gt;/sub/dir"  a folder inside it   (&lt;id&gt; is the uploaded folder's id, as before)
- *   "out"               the top of out: what other people shared with you (copied there), plus your own uploads
- *
- * Folder keys without a leading "in/", "out/" or "auto/" belong to the top level (the shares table stores them that way).
+ *   "in"                the top of in (same for out and auto)
+ *   "in/Photos/2024"    a folder inside it
+ *   "Photos"            a folder uploaded at the top level
  */
 @Service
 public class FileService {
@@ -69,9 +69,10 @@ public class FileService {
     /** The top level of the account folder, next to in / out / auto. Its browsing key is "". */
     public static final String AREA_ROOT = "";
 
-    private static final int MAX_NAME_LENGTH = 255;
+    private static final String STATUS_UPLOADED = "UPLOADED";
+    private static final int MAX_NAME_LENGTH = 255 - Stamp.PREFIX_LENGTH;   // the timestamp prefix is added to it
     private static final int MAX_DIRECTORY_LENGTH = 500;
-    private static final String DEFAULT_FOLDER_NAME = "Uploaded folder";
+    private static final int MAX_PATH_LENGTH = 700;                          // = size of files.filename
     private static final DateTimeFormatter WHEN =
             DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm", Locale.ENGLISH);
 
@@ -83,16 +84,17 @@ public class FileService {
 
     public record Download(Resource resource, String fileName, String contentType) { }
 
-    public record FolderZip(String zipName, String prefix, List<FileUpload> files) { }
+    /** A folder and the files under it. folderPath is the folder's full path on the server, with "/". */
+    public record FolderZip(String zipName, String folderPath, List<FileUpload> files) { }
 
-    private record Pending(MultipartFile file, String fileName, String relativeDirectory) { }
+    /** directory is relative to the account folder. */
+    private record Pending(MultipartFile file, String fileName, String directory) { }
 
-    /** A place in the drive: area ("in" or "auto"), then optionally an uploaded folder and a path inside it. */
-    private record Location(String area, String folderId, String sub) { }
-
-    private record Target(String area, String folderId, String directory) { }
+    /** A saved file and its path below the account folder ("in/Photos/&lt;stored name&gt;"). */
+    private record Entry(FileUpload file, String rel) { }
 
     private final FileDAO fileDAO;
+    private final ShareDAO shareDAO;
     private final UserDAO userDAO;
     private final Path storageRoot;
     private final String inDirName;
@@ -103,12 +105,13 @@ public class FileService {
     @Value("${app.cleanup.below-min-size:false}")
     private boolean cleanupBelowMinSize;
 
-    public FileService(FileDAO fileDAO, UserDAO userDAO,
+    public FileService(FileDAO fileDAO, ShareDAO shareDAO, UserDAO userDAO,
                        @Value("${file.storage.location:uploads}") String storageLocation,
                        @Value("${file.upload-indir:in}") String inDir,
                        @Value("${file.upload-outdir:out}") String outDir,
                        @Value("${file.upload-autodir:auto}") String autoDir) {
         this.fileDAO = fileDAO;
+        this.shareDAO = shareDAO;
         this.userDAO = userDAO;
         this.storageRoot = Paths.get(storageLocation).toAbsolutePath().normalize();
         this.inDirName = cleanDirName(inDir, AREA_IN);
@@ -207,7 +210,11 @@ public class FileService {
         return roleOf(userId) == Role.ADMIN;
     }
 
-    /** Renames uploads/oldName to uploads/newName and fixes the saved paths. Returns an error message, or null. */
+    /**
+     * Renames uploads/oldName to uploads/newName and fixes the saved paths in files and shares.
+     * (The username columns follow by themselves: they are foreign keys with ON UPDATE CASCADE.)
+     * Returns an error message, or null.
+     */
     public String renameUserStorage(String userId, String oldName, String newName) {
         if (!isSafeUsername(newName)) return "That username can't be used. Choose another.";
         try {
@@ -216,7 +223,10 @@ public class FileService {
             if (Files.exists(to)) return "That username can't be used right now: its storage folder already exists.";
             if (Files.exists(from)) {
                 Files.move(from, to);
-                fileDAO.rewritePathPrefix(userId, from.toString(), to.toString());
+                String oldPrefix = slashed(from) + "/";
+                String newPrefix = slashed(to) + "/";
+                fileDAO.rewritePathPrefix(oldPrefix, newPrefix);
+                shareDAO.rewritePathPrefix(oldPrefix, newPrefix);
             }
             ensureUserFolders(newName, roleOf(userId));
             return null;
@@ -247,10 +257,7 @@ public class FileService {
         }
     }
 
-    /**
-     * On start-up: gives every account its folders (auto for admins only), saves their paths, and moves files saved by the
-     * older layout (uploads/&lt;user-uuid&gt;/...) into uploads/&lt;username&gt;/in. Safe to run again.
-     */
+    /** On start-up: gives every account its folders (auto for admins only) and saves their paths. Safe to run again. */
     @EventListener(ApplicationReadyEvent.class)
     @Order(Ordered.HIGHEST_PRECEDENCE)      // before ShareQueue picks up waiting shares
     public void prepareStorage() {
@@ -272,12 +279,13 @@ public class FileService {
         int removed = 0;
         for (String[] account : userDAO.findAllIdAndUsername()) {
             User user = userDAO.findById(account[0]);
-            if (user == null) continue;
-            for (FileUpload file : fileDAO.findSmallerThan(user.getUserId(), user.getMinSize())) {
-                if (fileDAO.deleteByUploadIdAndUserId(file.getUploadId(), user.getUserId()) == 1) {
-                    removeFromDisk(file, user.getUserId());
+            Path root = user == null ? null : rootOrNull(user.getUsername());
+            if (root == null) continue;
+            for (FileUpload file : fileDAO.findSmallerThan(user.getUsername(), user.getMinSize())) {
+                if (deleteRecord(file)) {
+                    removeFromDisk(file, root);
                     log.info("Deleted {} ({} bytes) of {}: below the minimum size of {} bytes",
-                            file.getFileName(), file.getFileSize(), user.getUsername(), user.getMinSize());
+                            fileNameOf(file.getFilename()), file.getFileSize(), user.getUsername(), user.getMinSize());
                     removed++;
                 }
             }
@@ -285,167 +293,154 @@ public class FileService {
         log.info("Clean-up finished: {} file(s) below the minimum size deleted", removed);
     }
 
-
-    /** Moves the contents of one folder into another, merging folders and never overwriting a file. */
-    private void mergeMove(Path from, Path to) throws IOException {
-        List<Path> children;
-        try (Stream<Path> list = Files.list(from)) {
-            children = list.toList();
-        }
-        for (Path child : children) {
-            Path target = to.resolve(child.getFileName().toString());
-            if (Files.isDirectory(child) && Files.isDirectory(target)) {
-                mergeMove(child, target);
-            } else if (Files.exists(target)) {
-                log.warn("Not moving {}: {} already exists", child, target);
-            } else {
-                Files.move(child, target);
-            }
-        }
-        try {
-            Files.deleteIfExists(from);
-        } catch (DirectoryNotEmptyException e) {
-            // something could not be moved; leave the old folder alone
-        }
-    }
-
     /* ------------------------------------------------------------ sharing = copying */
 
     /**
-     * Copies a shared file or folder from the owner's drive into the recipient's out folder, as the
+     * Copies a shared file or folder from the sender's drive into the recipient's out folder, as the
      * recipient's own files (they can open, download, share and delete them like any other).
      * Nothing is left half-done: if one file fails, the copies made so far are removed again.
+     *
+     * @param stamp      the share's upload_timestamp (the file, or for a folder one file inside it)
+     * @param sourcePath the share's filename (the file, or the folder, as a full path)
      */
-    public void copyToOut(String ownerId, String recipientId, Long uploadId, String folderKey) throws IOException {
-        Path ownerRoot = userRoot(usernameOf(ownerId));
-        Path outDir = areaDirectory(recipientId, AREA_OUT);
+    public void copyToOut(String sender, String recipient, LocalDateTime stamp, String sourcePath, boolean folder)
+            throws IOException {
+        Path recipientRoot = userRoot(recipient);
+        Path outDir = recipientRoot.resolve(outDirName);
         List<Path> made = new ArrayList<>();
         try {
-            if (uploadId != null) {
-                FileUpload source = fileDAO.findByUploadIdAndUserId(uploadId, ownerId);
+            if (!folder) {
+                FileUpload source = fileDAO.findByUploadedByAndTimestamp(sender, stamp);
                 if (source == null) throw new IOException("File not found");
-                copyOne(source, ownerRoot, outDir, recipientId, null, "", made);
+                copyOne(source, outDir, recipient, "", made);
             } else {
-                FolderZip zip = prepareFolderZip(ownerId, folderKey);
-                String newFolderId = UUID.randomUUID().toString();
+                FolderZip zip = folderOf(sender, sourcePath);
+                String prefix = zip.folderPath() + "/";
                 for (FileUpload source : zip.files()) {
-                    String relative = relativePathOf(source);
-                    String rest = relative.length() > zip.prefix().length() ? relative.substring(zip.prefix().length()) : "";
-                    if (rest.startsWith("/")) rest = rest.substring(1);
-                    copyOne(source, ownerRoot, outDir, recipientId, newFolderId,
-                            rest.isEmpty() ? zip.zipName() : zip.zipName() + "/" + rest, made);
+                    String rest = source.getFilename().substring(prefix.length());
+                    int slash = rest.lastIndexOf('/');
+                    String directory = slash < 0 ? zip.zipName() : zip.zipName() + "/" + rest.substring(0, slash);
+                    copyOne(source, outDir, recipient, directory, made);
                 }
             }
         } catch (IOException | RuntimeException e) {
             for (Path copy : made) {
                 try {
                     Files.deleteIfExists(copy);
-                    removeEmptyParents(copy.getParent(), recipientId);
+                    removeEmptyParents(copy.getParent(), recipientRoot);
                 } catch (IOException ignored) {
                     // best effort
                 }
-                fileDAO.deleteByUserIdAndFilePath(recipientId, copy.toString());
+                fileDAO.deleteByUploadedByAndFilename(recipient, slashed(copy));
             }
             throw e;
         }
     }
 
-    private void copyOne(FileUpload source, Path ownerRoot, Path outDir, String recipientId,
-                         String folderId, String relativeDirectory, List<Path> made) throws IOException {
-        Path from = locate(source, ownerRoot);
+    private void copyOne(FileUpload source, Path outDir, String recipient, String directoryBelowOut, List<Path> made)
+            throws IOException {
+        Path from = locate(source);
         if (from == null) throw new IOException("File is missing on disk");
 
-        Path directory = relativeDirectory.isEmpty() ? outDir : outDir.resolve(relativeDirectory).normalize();
+        Path directory = directoryBelowOut.isEmpty() ? outDir : outDir.resolve(directoryBelowOut).normalize();
         if (!directory.startsWith(outDir)) throw new IOException("Invalid destination directory");
-        Files.createDirectories(directory);
 
-        String storedName = UUID.randomUUID() + extensionOf(source.getFileName());
+        LocalDateTime stamp = Stamp.next();
+        String storedName = Stamp.prefix(stamp) + Stamp.displayName(from.getFileName().toString());
         Path destination = directory.resolve(storedName).normalize();
         if (!destination.startsWith(outDir)) throw new IOException("Invalid file destination");
+        if (slashed(destination).length() > MAX_PATH_LENGTH) throw new IOException("Path is too long");
+
+        Files.createDirectories(directory);
         Files.copy(from, destination);
         made.add(destination);
 
-        FileUpload row = new FileUpload();
-        row.setUserId(recipientId);
-        row.setFolderId(folderId);
-        row.setFileName(source.getFileName());
-        row.setStoredFileName(storedName);
-        row.setFilePath(destination.toString());
-        row.setRelativePath(relativeDirectory);
-        row.setFileSize(source.getFileSize());
-        row.setFileType(source.getFileType());
-        row.setIpAddress(null);                 // the sender's address is not passed on
-        if (fileDAO.save(row) != 1) throw new IOException("File information could not be saved");
+        if (fileDAO.save(newRow(stamp, destination, null, recipient, source.getFileSize())) != 1) {
+            throw new IOException("File information could not be saved");
+        }
     }
 
     /* ------------------------------------------------------------------ upload */
 
-    /** Loose files, into the open folder (parentKey) or the top of "in" (blank parentKey). */
+    /** Loose files, into the open folder (parentKey) or the top level (blank parentKey). */
     public int uploadFiles(List<MultipartFile> files, String userId, String ip, String parentKey)
             throws IOException {
-        Target target = targetFor(userId, parentKey);
+        String directory = uploadTarget(userId, parentKey);
         List<Pending> pending = new ArrayList<>();
         if (files != null) {
             for (MultipartFile file : files) {
                 if (isUnnamed(file)) continue;
                 String name = file.getOriginalFilename().replace('\\', '/');
                 name = name.substring(name.lastIndexOf('/') + 1);
-                pending.add(new Pending(file, checkName(name), target.directory()));
+                pending.add(new Pending(file, checkName(name), directory));
             }
         }
-        return storeAll(pending, userId, ip, target.area(), target.folderId());
+        return storeAll(pending, userId, ip);
     }
 
     /** A chosen folder: the browser sends each file with its path ("Folder/sub/file.txt"). */
     public int uploadFolder(List<MultipartFile> files, String userId, String ip, String parentKey)
             throws IOException {
-        Target target = targetFor(userId, parentKey);
-        String folderId = target.folderId() != null ? target.folderId() : UUID.randomUUID().toString();
+        String parent = uploadTarget(userId, parentKey);
         List<Pending> pending = new ArrayList<>();
         if (files != null) {
             for (MultipartFile file : files) {
                 if (isUnnamed(file)) continue;
                 String path = safePath(file.getOriginalFilename());
                 int slash = path.lastIndexOf('/');
-                String directory = join(target.directory(), slash < 0 ? "" : path.substring(0, slash));
+                String directory = join(parent, slash < 0 ? "" : path.substring(0, slash));
                 if (directory.length() > MAX_DIRECTORY_LENGTH) {
                     throw new IllegalArgumentException("Folder path is too long.");
                 }
                 pending.add(new Pending(file, checkName(path.substring(slash + 1)), directory));
             }
         }
-        if (newTopLevelFolder(target)) {
-            for (Pending p : pending) rejectReservedName(p.relativeDirectory());
+        if (parent.isEmpty()) {
+            for (Pending p : pending) rejectReservedName(p.directory());
         }
-        return storeAll(pending, userId, ip, target.area(), folderId);
+        return storeAll(pending, userId, ip);
     }
 
-    /** True when a folder would be created straight in the account folder (where in / out / auto live). */
-    private static boolean newTopLevelFolder(Target target) {
-        return AREA_ROOT.equals(target.area()) && target.folderId() == null;
+    /** One file, sent by the background uploader. A folder upload sends "Folder/sub/file.txt" names. */
+    public void uploadOne(MultipartFile file, String userId, String ip, String parentKey) throws IOException {
+        if (isUnnamed(file)) throw new IllegalArgumentException("Select a file.");
+        String parent = uploadTarget(userId, parentKey);
+
+        String path = safePath(file.getOriginalFilename());
+        int slash = path.lastIndexOf('/');
+        String directory = join(parent, slash < 0 ? "" : path.substring(0, slash));
+        if (directory.length() > MAX_DIRECTORY_LENGTH) {
+            throw new IllegalArgumentException("Folder path is too long.");
+        }
+        if (parent.isEmpty()) rejectReservedName(directory);
+        String name = checkName(path.substring(slash + 1));
+        enforceLimits(userDAO.findById(userId), name, file.getSize());
+        store(new Pending(file, name, directory), userRootFor(userId), usernameFor(userId), ip);
     }
 
-    private void rejectReservedName(String relativeDirectory) {
-        if (relativeDirectory == null || relativeDirectory.isEmpty()) return;
-        String first = relativeDirectory.split("/")[0];
-        if (first.equalsIgnoreCase(inDirName) || first.equalsIgnoreCase(outDirName) || first.equalsIgnoreCase(autoDirName)) {
+    /**
+     * Where an upload goes, as a folder below the account folder: "" for the top level, an area (in / out /
+     * auto) or a folder that exists. This is what lets files be uploaded into any sub folder in the breadcrumbs.
+     */
+    private String uploadTarget(String userId, String parentKey) {
+        String key = cleanKey(parentKey);
+        if (key.isEmpty()) return "";
+        if (firstSegment(key).equals(autoDirName) && !isAdmin(userId)) throw new IllegalArgumentException("Folder not found.");
+        if (!isArea(key) && !Files.isDirectory(userRootFor(userId).resolve(key).normalize())) {
+            throw new IllegalArgumentException("Folder not found.");
+        }
+        return key;
+    }
+
+    private void rejectReservedName(String directory) {
+        if (directory == null || directory.isEmpty()) return;
+        String first = directory.split("/")[0];
+        if (isArea(first)) {
             throw new IllegalArgumentException("A folder here can't be called \"" + first + "\": in, out and auto are reserved.");
         }
     }
 
-    private Target targetFor(String userId, String parentKey) {
-        Location loc = parse(parentKey);
-        if (loc == null) return new Target(AREA_ROOT, null, "");           // blank: the top level
-        if (AREA_AUTO.equals(loc.area()) && !isAdmin(userId)) throw new IllegalArgumentException("Folder not found.");
-        if (loc.folderId() == null) return new Target(loc.area(), null, "");
-        List<FileUpload> existing = fileDAO.findByFolderIdAndUserId(loc.folderId(), userId);
-        if (existing.isEmpty()) throw new IllegalArgumentException("Folder not found.");
-        String area = areaOf(existing.get(0), userRootOrNull(userId));
-        return new Target(area, loc.folderId(), join(rootName(existing.get(0)), loc.sub()));
-    }
-
-    private int storeAll(List<Pending> pending, String userId, String ip, String area, String folderId)
-            throws IOException {
+    private int storeAll(List<Pending> pending, String userId, String ip) throws IOException {
         if (pending.isEmpty()) throw new IllegalArgumentException("Select at least one file.");
         User owner = userDAO.findById(userId);
         for (Pending p : pending) {                       // check every file first, so nothing is half-saved
@@ -455,79 +450,107 @@ public class FileService {
                 throw new IllegalArgumentException(p.fileName() + ": " + e.getMessage());
             }
         }
-        Path areaDir = areaDirectory(userId, area);
+        Path root = userRootFor(userId);
         for (Pending p : pending) {
-            store(p, areaDir, userId, ip, folderId);
+            store(p, root, owner.getUsername(), ip);
         }
         return pending.size();
     }
 
-    private void store(Pending p, Path userDir, String userId, String ip, String folderId) throws IOException {
-        Path directory = p.relativeDirectory().isEmpty()
-                ? userDir
-                : userDir.resolve(p.relativeDirectory()).normalize();
-        if (!directory.startsWith(userDir)) throw new IOException("Invalid destination directory");
+    /**
+     * Saves one file as &lt;directory&gt;/&lt;timestamp&gt;_&lt;name&gt; and adds its row to the files table.
+     * The timestamp is made here, once, and is the file's upload_timestamp from now on.
+     */
+    private void store(Pending p, Path root, String username, String ip) throws IOException {
+        Path directory = p.directory().isEmpty() ? root : root.resolve(p.directory()).normalize();
+        if (!directory.startsWith(root)) throw new IOException("Invalid destination directory");
+
+        LocalDateTime stamp = Stamp.next();
+        Path destination = directory.resolve(Stamp.prefix(stamp) + p.fileName()).normalize();
+        if (!destination.startsWith(root)) throw new IOException("Invalid file destination");
+        if (slashed(destination).length() > MAX_PATH_LENGTH) throw new IllegalArgumentException("The path is too long.");
+
         Files.createDirectories(directory);
-
-        String storedName = UUID.randomUUID() + extensionOf(p.fileName());
-        Path destination = directory.resolve(storedName).normalize();
-        if (!destination.startsWith(userDir)) throw new IOException("Invalid file destination");
-
         try (InputStream in = p.file().getInputStream()) {
             Files.copy(in, destination);
         }
-
-        FileUpload row = new FileUpload();
-        row.setUserId(userId);
-        row.setFolderId(folderId);
-        row.setFileName(p.fileName());
-        row.setStoredFileName(storedName);
-        row.setFilePath(destination.toString());
-        row.setRelativePath(p.relativeDirectory());
-        row.setFileSize(p.file().getSize());
-        row.setFileType(abbreviate(p.file().getContentType(), 255));
-        row.setIpAddress(abbreviate(ip, 45));
-
         try {
-            if (fileDAO.save(row) != 1) throw new IOException("File information could not be saved");
+            if (fileDAO.save(newRow(stamp, destination, abbreviate(ip, 45), username, p.file().getSize())) != 1) {
+                throw new IOException("File information could not be saved");
+            }
         } catch (RuntimeException | IOException e) {
             Files.deleteIfExists(destination);   // never leave an orphan file on disk
             throw e;
         }
     }
 
-    /* ---------------------------------------------------------------- download */
-
-    public Download downloadFile(long uploadId, String userId) throws IOException {
-        FileUpload file = fileDAO.findByUploadIdAndUserId(uploadId, userId);
-        if (file == null) throw new IOException("File not found");
-        Path path = locate(file, userId);
-        if (path == null) throw new IOException("File is missing on disk");
-        return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
+    private static FileUpload newRow(LocalDateTime stamp, Path destination, String ip, String username, long size) {
+        FileUpload row = new FileUpload();
+        row.setUploadTimestamp(stamp);
+        row.setFilename(slashed(destination));
+        row.setIpAddress(ip);
+        row.setUploadedBy(username);
+        row.setFileSize(size);
+        row.setStatus(STATUS_UPLOADED);
+        row.setUploadTime(stamp.truncatedTo(ChronoUnit.SECONDS));
+        return row;
     }
 
-    public FolderZip prepareFolderZip(String userId, String path) throws IOException {
-        Location loc = parse(path);
-        if (loc == null || loc.folderId() == null) throw new IllegalArgumentException("Folder not found.");
-        List<FileUpload> files = filesUnder(loc, userId);
-        if (files.isEmpty()) throw new IOException("Folder not found");
+    /* ---------------------------------------------------------------- download */
 
-        String prefix = join(rootName(files.get(0)), loc.sub());
-        String name = prefix.isEmpty() ? "folder" : prefix.substring(prefix.lastIndexOf('/') + 1);
-        return new FolderZip(name, prefix, files);
+    public Download downloadFile(String uploadId, String userId) throws IOException {
+        LocalDateTime stamp = Stamp.parse(uploadId);
+        FileUpload file = stamp == null ? null : fileDAO.findByUploadedByAndTimestamp(usernameOf(userId), stamp);
+        if (file == null) throw new IOException("File not found");
+        return downloadOf(file);
+    }
+
+    /** A file of someone else that was shared with you (ShareService has checked the access). */
+    public Download downloadSharedFile(FileUpload file) throws IOException {
+        return downloadOf(file);
+    }
+
+    private Download downloadOf(FileUpload file) throws IOException {
+        Path path = locate(file);
+        if (path == null) throw new IOException("File is missing on disk");
+        return new Download(new UrlResource(path.toUri()), Stamp.displayName(path.getFileName().toString()),
+                Files.probeContentType(path));
+    }
+
+    /** A folder of your own, with every file under it. */
+    public FolderZip prepareFolderZip(String userId, String key) throws IOException {
+        String k = cleanKey(key);
+        if (k.isEmpty() || isArea(k)) throw new IllegalArgumentException("Folder not found.");
+        String username = usernameOf(userId);
+        return folderOf(username, slashed(userRoot(username).resolve(k).normalize()));
+    }
+
+    /** A folder of the given person, by its full path: every file of theirs under it. */
+    public FolderZip folderOf(String username, String folderPath) throws IOException {
+        Path root = userRoot(username);
+        Path folder = Paths.get(folderPath).toAbsolutePath().normalize();
+        if (!folder.startsWith(root) || folder.equals(root)) throw new IOException("Folder not available");
+        String prefix = slashed(folder) + "/";
+        List<FileUpload> files = fileDAO.findByUploadedBy(username).stream()
+                .filter(f -> f.getFilename().startsWith(prefix))
+                .sorted(Comparator.comparing(FileUpload::getFilename))
+                .toList();
+        if (files.isEmpty()) throw new IOException("Folder not found");
+        return new FolderZip(folder.getFileName().toString(), slashed(folder), files);
     }
 
     /** Streams the zip straight to the output, so big folders never sit in memory. */
-    public void writeZip(FolderZip zip, String userId, OutputStream out) throws IOException {
-        Path root = userRoot(usernameOf(userId));
-        int strip = zip.prefix().lastIndexOf('/') + 1;
+    public void writeZip(FolderZip zip, OutputStream out) throws IOException {
+        String prefix = zip.folderPath() + "/";
         Set<String> used = new HashSet<>();
         try (ZipOutputStream zos = new ZipOutputStream(out)) {
             for (FileUpload f : zip.files()) {
-                Path source = locate(f, root);
+                Path source = locate(f);
                 if (source == null) continue;
-                String dir = relativePathOf(f).substring(strip);
-                String entry = uniqueEntry(used, dir.isEmpty() ? f.getFileName() : dir + "/" + f.getFileName());
+                String rest = f.getFilename().substring(prefix.length());
+                int slash = rest.lastIndexOf('/') + 1;
+                String entry = uniqueEntry(used, zip.zipName() + "/" + rest.substring(0, slash)
+                        + Stamp.displayName(rest.substring(slash)));
                 zos.putNextEntry(new ZipEntry(entry));
                 Files.copy(source, zos);
                 zos.closeEntry();
@@ -537,43 +560,59 @@ public class FileService {
 
     /* ------------------------------------------------------------------ delete */
 
-    /** Returns the location the file was in (to go back to), or null if it was not found. */
-    public String deleteFile(long uploadId, String userId) {
-        FileUpload file = fileDAO.findByUploadIdAndUserId(uploadId, userId);
-        if (file == null || fileDAO.deleteByUploadIdAndUserId(uploadId, userId) != 1) return null;
-        removeFromDisk(file, userId);
-        return locationOf(file, userRootOrNull(userId));
+    /** Returns the folder the file was in (to go back to), or null if it was not found. */
+    public String deleteFile(String uploadId, String userId) {
+        LocalDateTime stamp = Stamp.parse(uploadId);
+        User user = userDAO.findById(userId);
+        Path root = user == null ? null : rootOrNull(user.getUsername());
+        if (stamp == null || root == null) return null;
+        FileUpload file = fileDAO.findByUploadedByAndTimestamp(user.getUsername(), stamp);
+        if (file == null || !deleteRecord(file)) return null;
+        removeFromDisk(file, root);
+        String rel = relOf(file, root);
+        return rel == null ? "" : parentOf(rel);
     }
 
-    public int deleteFolder(String userId, String path) {
-        Location loc = parse(path);
-        if (loc == null || loc.folderId() == null) {
+    public int deleteFolder(String userId, String key) {
+        String k = cleanKey(key);
+        if (k.isEmpty() || isArea(k)) {
             throw new IllegalArgumentException("Folder not found.");   // never delete "everything"
         }
+        User user = userDAO.findById(userId);
+        Path root = user == null ? null : rootOrNull(user.getUsername());
+        if (root == null) throw new IllegalArgumentException("Folder not found.");
         int removed = 0;
-        for (FileUpload f : filesUnder(loc, userId)) {
-            if (fileDAO.deleteByUploadIdAndUserId(f.getUploadId(), userId) == 1) {
-                removeFromDisk(f, userId);
+        for (Entry e : entriesOf(user.getUsername(), root)) {
+            if (restUnder(e.rel(), k) != null && deleteRecord(e.file())) {
+                removeFromDisk(e.file(), root);
                 removed++;
             }
         }
         return removed;
     }
 
-    private void removeFromDisk(FileUpload file, String userId) {
+    /**
+     * Deletes a file's row. Shares of that file go with it (ON DELETE CASCADE), but a share of a folder that
+     * merely pointed at this file is first moved to another file in that folder.
+     */
+    private boolean deleteRecord(FileUpload file) {
+        shareDAO.reanchorFolderShares(file.getUploadTimestamp());
+        return fileDAO.deleteByUploadedByAndTimestamp(file.getUploadedBy(), file.getUploadTimestamp()) == 1;
+    }
+
+    private void removeFromDisk(FileUpload file, Path root) {
         try {
-            Path path = locate(file, userId);
-            if (path == null) return;           // nothing on disk to remove
+            Path path = Paths.get(file.getFilename()).toAbsolutePath().normalize();
+            if (!path.startsWith(root)) return;
             Files.deleteIfExists(path);
-            removeEmptyParents(path.getParent(), userId);
-        } catch (IOException e) {
-            log.warn("Could not remove file from disk: {}", file.getStoredFileName(), e);
+            removeEmptyParents(path.getParent(), root);
+        } catch (IOException | InvalidPathException e) {
+            log.warn("Could not remove file from disk: {}", file.getFilename(), e);
         }
     }
 
     /** Removes empty folders left behind, but never the account folder or its in / out / auto. */
-    private void removeEmptyParents(Path dir, String userId) throws IOException {
-        Path root = userRoot(usernameOf(userId));
+    private void removeEmptyParents(Path dir, Path root) throws IOException {
         Set<Path> keep = new HashSet<>();
         keep.add(root);
         keep.add(root.resolve(inDirName));
@@ -593,94 +632,74 @@ public class FileService {
 
     /** Walks up to the nearest folder that still exists; "" means the top level. */
     public String nearestExistingPath(String userId, String path) {
-        Location loc = parse(path);
-        if (loc == null) return "";
-        if (AREA_AUTO.equals(loc.area()) && !isAdmin(userId)) return "";     // auto belongs to admins
-        if (loc.folderId() == null) return loc.area();
-        List<FileUpload> all = fileDAO.findByFolderIdAndUserId(loc.folderId(), userId);
-        if (all.isEmpty()) return loc.area();
-        String area = areaOf(all.get(0), userRootOrNull(userId));
-        String sub = loc.sub();
-        while (!sub.isEmpty() && !hasFilesUnder(all, sub)) {
-            sub = parentOf(sub);
+        String key = cleanKey(path);
+        if (key.isEmpty()) return "";
+        if (firstSegment(key).equals(autoDirName) && !isAdmin(userId)) return "";     // auto belongs to admins
+        User user = userDAO.findById(userId);
+        Path root = user == null ? null : rootOrNull(user.getUsername());
+        if (root == null) return "";
+        List<Entry> entries = entriesOf(user.getUsername(), root);
+        while (!key.isEmpty() && !isArea(key) && !hasFilesUnder(entries, key)) {
+            key = parentOf(key);
         }
-        return keyOf(area, loc.folderId(), sub);
+        return key;
     }
 
-    public DriveView getView(String userId, String path) {
-        Location loc = parse(path);
-        Path root = userRootOrNull(userId);
+    private static boolean hasFilesUnder(List<Entry> entries, String folderKey) {
+        return entries.stream().anyMatch(e -> restUnder(e.rel(), folderKey) != null);
+    }
+
+    public DriveView getView(String userId, String key) {
+        User user = userDAO.findById(userId);
+        Path root = user == null ? null : rootOrNull(user.getUsername());
+        List<Entry> entries = root == null ? List.of() : entriesOf(user.getUsername(), root);
+        String here = cleanKey(key);
+
         List<Crumb> crumbs = new ArrayList<>();
         crumbs.add(new Crumb("My files", ""));
+        StringBuilder walked = new StringBuilder();
+        for (String segment : here.isEmpty() ? new String[0] : here.split("/")) {
+            if (walked.length() > 0) walked.append('/');
+            walked.append(segment);
+            crumbs.add(new Crumb(segment, walked.toString()));
+        }
 
-        List<DriveItem> pinned = new ArrayList<>();     // in, out and auto stay first on the top level
-        List<DriveItem> folders = new ArrayList<>();
+        int inCount = 0;
+        int outCount = 0;
+        int autoCount = 0;
+        Map<String, List<Entry>> subfolders = new LinkedHashMap<>();
         List<DriveItem> files = new ArrayList<>();
-
-        if (loc == null || loc.folderId() == null) {    // the top level, or the top of in / out / auto
-            String area = loc == null ? AREA_ROOT : loc.area();
-            if (loc != null) crumbs.add(new Crumb(area, area));
-            int inCount = 0;
-            int outCount = 0;
-            int autoCount = 0;
-            Map<String, List<FileUpload>> grouped = new LinkedHashMap<>();
-            for (FileUpload f : fileDAO.findByUserId(userId)) {
-                String fileArea = areaOf(f, root);
-                switch (fileArea) {
-                    case AREA_IN -> inCount++;
-                    case AREA_OUT -> outCount++;
-                    case AREA_AUTO -> autoCount++;
-                    default -> { }
-                }
-                if (!area.equals(fileArea)) continue;
-                if (f.getFolderId() == null) {
-                    files.add(fileItem(f));
-                } else {
-                    grouped.computeIfAbsent(f.getFolderId(), id -> new ArrayList<>()).add(f);
-                }
+        for (Entry e : entries) {
+            if (here.isEmpty() && e.rel().contains("/")) {          // count what is inside in / out / auto
+                String first = firstSegment(e.rel());
+                if (first.equals(inDirName)) inCount++;
+                else if (first.equals(outDirName)) outCount++;
+                else if (first.equals(autoDirName)) autoCount++;
             }
-            grouped.forEach((id, list) -> folders.add(folderItem(folderNameOf(list.get(0)), keyOf(area, id, ""), list)));
-            if (loc == null) {
-                pinned.add(systemFolder(AREA_IN, inCount));
-                pinned.add(systemFolder(AREA_OUT, outCount));
-                if (isAdmin(userId)) pinned.add(systemFolder(AREA_AUTO, autoCount));
-            }
-        } else {
-            List<FileUpload> all = fileDAO.findByFolderIdAndUserId(loc.folderId(), userId);
-            if (!all.isEmpty()) {
-                String area = areaOf(all.get(0), root);
-                if (!area.isEmpty()) crumbs.add(new Crumb(area, area));
-                crumbs.add(new Crumb(folderNameOf(all.get(0)), keyOf(area, loc.folderId(), "")));
-                StringBuilder walked = new StringBuilder();
-                for (String segment : loc.sub().isEmpty() ? new String[0] : loc.sub().split("/")) {
-                    if (walked.length() > 0) walked.append('/');
-                    walked.append(segment);
-                    crumbs.add(new Crumb(segment, keyOf(area, loc.folderId(), walked.toString())));
-                }
-
-                Map<String, List<FileUpload>> children = new LinkedHashMap<>();
-                for (FileUpload f : all) {
-                    if (!isUnder(f, loc.sub())) continue;
-                    String inner = innerPath(relativePathOf(f));
-                    String rest = loc.sub().isEmpty() ? inner
-                            : inner.equals(loc.sub()) ? "" : inner.substring(loc.sub().length() + 1);
-                    if (rest.isEmpty()) {
-                        files.add(fileItem(f));
-                    } else {
-                        children.computeIfAbsent(rest.split("/")[0], c -> new ArrayList<>()).add(f);
-                    }
-                }
-                children.forEach((child, list) ->
-                        folders.add(folderItem(child, keyOf(area, loc.folderId(), join(loc.sub(), child)), list)));
+            String rest = restUnder(e.rel(), here);
+            if (rest == null) continue;
+            int slash = rest.indexOf('/');
+            if (slash < 0) {
+                files.add(fileItem(e));
+            } else {
+                String child = rest.substring(0, slash);
+                if (here.isEmpty() && isArea(child)) continue;      // shown as the fixed folders below
+                subfolders.computeIfAbsent(child, c -> new ArrayList<>()).add(e);
             }
         }
 
-        Comparator<DriveItem> newestFirst = Comparator
+        List<DriveItem> pinned = new ArrayList<>();                 // in, out and auto stay first on the top level
+        if (here.isEmpty()) {
+            pinned.add(systemFolder(inDirName, inCount));
+            pinned.add(systemFolder(outDirName, outCount));
+            if (isAdmin(userId)) pinned.add(systemFolder(autoDirName, autoCount));
+        }
+        List<DriveItem> rest = new ArrayList<>(files);
+        subfolders.forEach((child, list) -> rest.add(folderItem(child, join(here, child), list)));
+        rest.sort(Comparator
                 .comparing(DriveItem::getUploadTime, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER);
-        List<DriveItem> rest = new ArrayList<>(folders);
-        rest.addAll(files);
-        rest.sort(newestFirst);
+                .thenComparing(DriveItem::getName, String.CASE_INSENSITIVE_ORDER));
+
         List<DriveItem> items = new ArrayList<>(pinned);
         items.addAll(rest);
         return new DriveView(items, crumbs);
@@ -692,34 +711,44 @@ public class FileService {
      * a folder (with everything in it) or a single file.
      */
     public List<DriveItem> getRecent(String userId, int limit) {
-        Path root = userRootOrNull(userId);
-        Map<String, List<FileUpload>> entries = new LinkedHashMap<>();
-        for (FileUpload f : fileDAO.findByUserId(userId)) {            // already newest first
-            String area = areaOf(f, root);
-            String key = !area.isEmpty() ? "area:" + area
-                    : f.getFolderId() == null ? "file:" + f.getUploadId()
-                    : "folder:" + f.getFolderId();
-            entries.computeIfAbsent(key, k -> new ArrayList<>()).add(f);   // first seen = newest member
+        User user = userDAO.findById(userId);
+        Path root = user == null ? null : rootOrNull(user.getUsername());
+        List<Entry> entries = root == null ? List.of() : entriesOf(user.getUsername(), root);   // newest first
+
+        Map<String, List<Entry>> groups = new LinkedHashMap<>();
+        for (Entry e : entries) {
+            String first = firstSegment(e.rel());
+            boolean inside = e.rel().contains("/");
+            String group = !inside ? "file:" + Stamp.text(e.file().getUploadTimestamp())
+                    : isArea(first) ? "area:" + first : "folder:" + first;
+            groups.computeIfAbsent(group, g -> new ArrayList<>()).add(e);      // first seen = newest member
         }
+
         List<DriveItem> recent = new ArrayList<>();
-        for (Map.Entry<String, List<FileUpload>> entry : entries.entrySet()) {
+        for (Map.Entry<String, List<Entry>> group : groups.entrySet()) {
             if (recent.size() >= limit) break;
-            List<FileUpload> group = entry.getValue();
-            FileUpload newest = group.get(0);
+            List<Entry> list = group.getValue();
+            Entry newest = list.get(0);
+            String kind = group.getKey().substring(0, group.getKey().indexOf(':'));
+            String name = group.getKey().substring(group.getKey().indexOf(':') + 1);
             DriveItem item;
-            if (entry.getKey().startsWith("area:")) {
-                String area = entry.getKey().substring("area:".length());
-                item = folderItem(area, area, group);                  // opens in / out / auto
-                item.setSystem(true);
-            } else if (newest.getFolderId() == null) {
+            if (kind.equals("file")) {
                 item = fileItem(newest);
             } else {
-                item = folderItem(folderNameOf(newest), keyOf(AREA_ROOT, newest.getFolderId(), ""), group);
+                item = folderItem(name, name, list);                           // opens in / out / auto, or the folder
+                item.setSystem(kind.equals("area"));
+                item.setLatestName(fileNameOf(newest.file().getFilename()));
             }
-            if (item.isFolder()) item.setLatestName(newest.getFileName());
             recent.add(item);
         }
         return recent;
+    }
+
+    public List<DriveItem> getUploadHistory(String userId) {
+        List<DriveItem> items = new ArrayList<>(getView(userId, inDirName).getItems());
+        items.sort(Comparator.comparing(DriveItem::getUploadTime,
+                Comparator.nullsLast(Comparator.reverseOrder())));
+        return items;
     }
 
     private static DriveItem systemFolder(String name, int fileCount) {
@@ -736,13 +765,16 @@ public class FileService {
         return item;
     }
 
-    private DriveItem fileItem(FileUpload f) {
+    private static DriveItem fileItem(Entry e) {
+        FileUpload f = e.file();
+        String name = fileNameOf(f.getFilename());
+        int dot = name.lastIndexOf('.');
         DriveItem item = new DriveItem();
         item.setFolder(false);
-        item.setUploadId(f.getUploadId());
-        item.setName(f.getFileName());
+        item.setUploadId(Stamp.text(f.getUploadTimestamp()));
+        item.setName(name);
         item.setSizeText(humanSize(f.getFileSize()));
-        item.setTypeText(f.getFileType() == null || f.getFileType().isBlank() ? "File" : f.getFileType());
+        item.setTypeText(dot > 0 && dot < name.length() - 1 ? name.substring(dot + 1).toUpperCase(Locale.ROOT) + " file" : "File");
         item.setUploadTime(f.getUploadTime());
         item.setUploadedText(whenText(f.getUploadTime()));
         item.setIpAddress(ipText(f.getIpAddress()));
@@ -753,25 +785,24 @@ public class FileService {
         return ip == null || ip.isBlank() ? "-" : ip;
     }
 
-    private DriveItem folderItem(String name, String key, List<FileUpload> files) {
+    private static DriveItem folderItem(String name, String key, List<Entry> entries) {
         long total = 0;
         LocalDateTime latest = null;
-        for (FileUpload f : files) {
-            total += f.getFileSize();
-            if (f.getUploadTime() != null && (latest == null || f.getUploadTime().isAfter(latest))) {
-                latest = f.getUploadTime();
-            }
+        for (Entry e : entries) {
+            total += e.file().getFileSize();
+            LocalDateTime time = e.file().getUploadTime();
+            if (time != null && (latest == null || time.isAfter(latest))) latest = time;
         }
         DriveItem item = new DriveItem();
         item.setFolder(true);
         item.setName(name);
         item.setPath(key);
-        item.setFileCount(files.size());
+        item.setFileCount(entries.size());
         item.setSizeText(humanSize(total));
         item.setTypeText("Folder");
         item.setUploadTime(latest);
         item.setUploadedText(whenText(latest));
-        item.setIpAddress(ipText(files.get(0).getIpAddress()));
+        item.setIpAddress(ipText(entries.get(0).file().getIpAddress()));
         return item;
     }
 
@@ -783,86 +814,58 @@ public class FileService {
         return i < 0 ? "" : path.substring(0, i);
     }
 
-    /**
-     * Parses a browsing key. Blank = the top level (null). "in" / "out" / "auto" = the top of that folder.
-     * "in/id/sub", "out/id/sub", "auto/id/sub" or the older "id/sub" = a folder inside it.
-     */
-    private static Location parse(String path) {
-        if (path == null || path.isBlank()) return null;
-        String p = path.replace('\\', '/');
-        String area = AREA_ROOT;
-        int slash = p.indexOf('/');
-        String first = slash < 0 ? p : p.substring(0, slash);
-        if (first.equals(AREA_IN) || first.equals(AREA_OUT) || first.equals(AREA_AUTO)) {
-            area = first;
-            p = slash < 0 ? "" : p.substring(slash + 1);
-            if (p.isEmpty()) return new Location(area, null, "");
-            slash = p.indexOf('/');
+    /** The name a person gave a file: the last part of its full path, without the timestamp prefix. */
+    public static String fileNameOf(String fullPath) {
+        return Stamp.displayName(fullPath.substring(fullPath.lastIndexOf('/') + 1));
+    }
+
+    /** The name of a folder, from its full path. */
+    public static String folderNameOf(String fullPath) {
+        return fullPath.substring(fullPath.lastIndexOf('/') + 1);
+    }
+
+    /** What is left of a path below a folder ("" key = everything), or null if it is not below it. */
+    private static String restUnder(String rel, String folderKey) {
+        if (folderKey.isEmpty()) return rel;
+        return rel.startsWith(folderKey + "/") ? rel.substring(folderKey.length() + 1) : null;
+    }
+
+    private static String firstSegment(String path) {
+        int i = path.indexOf('/');
+        return i < 0 ? path : path.substring(0, i);
+    }
+
+    private boolean isArea(String name) {
+        return name.equals(inDirName) || name.equals(outDirName) || name.equals(autoDirName);
+    }
+
+    /** Every file of one person, newest first, with its path below the account folder. */
+    private List<Entry> entriesOf(String username, Path root) {
+        List<Entry> entries = new ArrayList<>();
+        for (FileUpload f : fileDAO.findByUploadedBy(username)) {
+            String rel = relOf(f, root);
+            if (rel != null) entries.add(new Entry(f, rel));
         }
-        String id = slash < 0 ? p : p.substring(0, slash);
-        String sub = slash < 0 ? "" : p.substring(slash + 1);
+        return entries;
+    }
+
+    private static String relOf(FileUpload f, Path root) {
         try {
-            id = UUID.fromString(id).toString();
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Folder not found.");
+            Path path = Paths.get(f.getFilename()).toAbsolutePath().normalize();
+            return path.startsWith(root) && !path.equals(root) ? slashed(root.relativize(path)) : null;
+        } catch (InvalidPathException e) {
+            return null;
         }
-        if (!sub.isEmpty()) sub = safePath(sub);
-        return new Location(area, id, sub);
     }
 
-    private List<FileUpload> filesUnder(Location loc, String userId) {
-        return fileDAO.findByFolderIdAndUserId(loc.folderId(), userId).stream()
-                .filter(f -> isUnder(f, loc.sub()))
-                .toList();
-    }
-
-    private static boolean hasFilesUnder(List<FileUpload> all, String sub) {
-        return all.stream().anyMatch(f -> isUnder(f, sub));
-    }
-
-    private static boolean isUnder(FileUpload f, String sub) {
-        if (sub.isEmpty()) return true;
-        String inner = innerPath(relativePathOf(f));
-        return inner.equals(sub) || inner.startsWith(sub + "/");
-    }
-
-    private String locationOf(FileUpload f, Path root) {
-        String area = areaOf(f, root);
-        return f.getFolderId() == null ? area : keyOf(area, f.getFolderId(), innerPath(relativePathOf(f)));
-    }
-
-    /** The key without an area ("id" or "id/sub"): what the shares table stores. */
-    private static String keyOf(String folderId, String sub) {
-        return sub.isEmpty() ? folderId : folderId + "/" + sub;
-    }
-
-    /** The key used in the drive page's address: "in/id/sub", or "id/sub" for a folder at the top level. */
-    private static String keyOf(String area, String folderId, String sub) {
-        return area.isEmpty() ? keyOf(folderId, sub) : area + "/" + keyOf(folderId, sub);
+    /** A browsing key: "" or a safe path with "/" between parts. Throws IllegalArgumentException if it is not. */
+    private static String cleanKey(String key) {
+        if (key == null || key.isBlank()) return "";
+        return safePath(key.replace('\\', '/'));
     }
 
     private static String join(String... parts) {
-        return Stream.of(parts).filter(s -> s != null && !s.isBlank()).collect(java.util.stream.Collectors.joining("/"));
-    }
-
-    private static String relativePathOf(FileUpload f) {
-        return f.getRelativePath() == null ? "" : f.getRelativePath().replace('\\', '/');
-    }
-
-    /** First path segment of the relative path = the uploaded root folder's name ("" if none). */
-    private static String rootName(FileUpload f) {
-        return relativePathOf(f).split("/")[0];
-    }
-
-    private static String folderNameOf(FileUpload f) {
-        String root = rootName(f);
-        return root.isBlank() ? DEFAULT_FOLDER_NAME : root;
-    }
-
-    /** Relative path with the root folder segment removed. */
-    private static String innerPath(String relativePath) {
-        int i = relativePath.indexOf('/');
-        return i < 0 ? "" : relativePath.substring(i + 1);
+        return Stream.of(parts).filter(s -> s != null && !s.isBlank()).collect(Collectors.joining("/"));
     }
 
     private static String cleanDirName(String value, String fallback) {
@@ -870,6 +873,11 @@ public class FileService {
         while (v.startsWith("/")) v = v.substring(1);
         while (v.endsWith("/")) v = v.substring(0, v.length() - 1);
         return v.isEmpty() || v.contains("/") || v.equals(".") || v.equals("..") ? fallback : v;
+    }
+
+    /** Paths are saved in the database with "/" on every system. */
+    private static String slashed(Path path) {
+        return path.toString().replace('\\', '/');
     }
 
     /* ----------------------------------------------------- folders on disk */
@@ -880,6 +888,23 @@ public class FileService {
         return user.getUsername();
     }
 
+    /** For callers that cannot throw IOException: the account must exist (the controllers have checked it). */
+    private String usernameFor(String userId) {
+        try {
+            return usernameOf(userId);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Unknown account");
+        }
+    }
+
+    private Path userRootFor(String userId) {
+        try {
+            return userRoot(usernameOf(userId));
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid storage location");
+        }
+    }
+
     /** uploads/username, never outside the storage root. */
     private Path userRoot(String username) throws IOException {
         if (!isSafeUsername(username)) throw new IOException("Invalid storage location");
@@ -888,79 +913,24 @@ public class FileService {
         return dir;
     }
 
-    /** uploads/username/in, out or auto. */
-    private Path areaDirectory(String userId, String area) throws IOException {
-        Path root = userRoot(usernameOf(userId));
-        if (AREA_ROOT.equals(area)) return root;
-        return root.resolve(AREA_AUTO.equals(area) ? autoDirName : AREA_OUT.equals(area) ? outDirName : inDirName);
-    }
-
-    private Path userRootOrNull(String userId) {
+    private Path rootOrNull(String username) {
         try {
-            return userRoot(usernameOf(userId));
+            return userRoot(username);
         } catch (IOException | RuntimeException e) {
             return null;
         }
     }
 
-    /** Where a file lives, from where it is saved: in, out, auto, or else the top level of the account folder. */
-    private String areaOf(FileUpload f, Path root) {
-        if (root == null || f.getFilePath() == null || f.getFilePath().isBlank()) return AREA_IN;
+    /** Where a file is on disk: the saved path, which must lie inside its owner's folder. Null if it is not there. */
+    private Path locate(FileUpload file) throws IOException {
+        Path root = userRoot(file.getUploadedBy());
         try {
-            Path path = Paths.get(f.getFilePath()).toAbsolutePath().normalize();
-            if (path.startsWith(root.resolve(inDirName))) return AREA_IN;
-            if (path.startsWith(root.resolve(outDirName))) return AREA_OUT;
-            if (path.startsWith(root.resolve(autoDirName))) return AREA_AUTO;
-            if (path.startsWith(root)) return AREA_ROOT;
+            Path path = Paths.get(file.getFilename()).toAbsolutePath().normalize();
+            if (path.startsWith(root) && Files.isRegularFile(path)) return path;
         } catch (InvalidPathException e) {
-            // an unreadable saved path counts as "in"
+            // falls through to the warning
         }
-        return AREA_IN;
-    }
-
-    private Path locate(FileUpload file, String ownerId) throws IOException {
-        return locate(file, userRoot(usernameOf(ownerId)));
-    }
-
-    /**
-     * Finds a file on disk, always inside its owner's folder. The path saved in the database is
-     * tried first; if the file is not there, it is looked up by its unique stored name.
-     * Returns null when it cannot be found.
-     */
-    private Path locate(FileUpload file, Path root) {
-        String stored = file.getStoredFileName();
-        boolean storedNameUsable = stored != null && !stored.isBlank()
-                && stored.equals(Paths.get(stored).getFileName().toString());   // a bare name, no folders
-
-        List<Path> candidates = new ArrayList<>();
-        if (file.getFilePath() != null && !file.getFilePath().isBlank()) {
-            candidates.add(Paths.get(file.getFilePath()).toAbsolutePath().normalize());
-        }
-        if (storedNameUsable) {
-            for (Path areaDir : List.of(root, root.resolve(inDirName), root.resolve(outDirName), root.resolve(autoDirName))) {
-                candidates.add(areaDir.resolve(relativePathOf(file)).resolve(stored).normalize());
-                candidates.add(areaDir.resolve(stored).normalize());
-            }
-        }
-        for (Path candidate : candidates) {
-            if (candidate.startsWith(root) && Files.isRegularFile(candidate)) return candidate;
-        }
-
-        if (storedNameUsable && Files.isDirectory(root)) {
-            try (Stream<Path> walk = Files.walk(root)) {
-                Optional<Path> hit = walk
-                        .filter(p -> p.getFileName().toString().equals(stored) && Files.isRegularFile(p))
-                        .findFirst();
-                if (hit.isPresent()) {
-                    log.info("Found {} at {} (database path was {})", stored, hit.get(), file.getFilePath());
-                    return hit.get();
-                }
-            } catch (IOException e) {
-                log.warn("Could not search {} for {}", root, stored, e);
-            }
-        }
-        log.warn("File not found on disk: uploadId={}, stored name={}, database path={}",
-                file.getUploadId(), stored, file.getFilePath());
+        log.warn("File not found on disk: {} ({})", file.getFilename(), Stamp.text(file.getUploadTimestamp()));
         return null;
     }
 
@@ -1031,12 +1001,6 @@ public class FileService {
         return name;
     }
 
-    private static String extensionOf(String fileName) {
-        int dot = fileName.lastIndexOf('.');
-        String ext = dot > 0 ? fileName.substring(dot) : "";
-        return ext.matches("\\.[A-Za-z0-9]{1,10}") ? ext : "";
-    }
-
     /** Two files with the same name in one folder must not clash inside the zip. */
     private static String uniqueEntry(Set<String> used, String name) {
         if (used.add(name)) return name;
@@ -1050,45 +1014,6 @@ public class FileService {
         }
     }
 
-    /** One file, sent by the background uploader. A folder upload sends newFolderId and "Folder/sub/file.txt" names. */
-    public void uploadOne(MultipartFile file, String userId, String ip, String parentKey, String newFolderId)
-            throws IOException {
-        if (isUnnamed(file)) throw new IllegalArgumentException("Select a file.");
-        Target target = targetFor(userId, parentKey);
-
-        String folderId = target.folderId();
-        if (folderId == null && newFolderId != null && !newFolderId.isBlank()) {
-            try {
-                folderId = UUID.fromString(newFolderId).toString();
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Invalid folder id.");
-            }
-        }
-
-        String path = safePath(file.getOriginalFilename());
-        int slash = path.lastIndexOf('/');
-        if (folderId == null && slash >= 0) {
-            // a folder's file arrived without the id that ties its files together: refuse rather than lose the structure
-            throw new IllegalArgumentException("Folder upload could not start. Reload the page and try again.");
-        }
-        String directory = folderId == null ? "" : join(target.directory(), slash < 0 ? "" : path.substring(0, slash));
-        if (directory.length() > MAX_DIRECTORY_LENGTH) {
-            throw new IllegalArgumentException("Folder path is too long.");
-        }
-        if (newTopLevelFolder(target)) rejectReservedName(directory);
-        String name = checkName(path.substring(slash + 1));
-        enforceLimits(userDAO.findById(userId), name, file.getSize());
-        store(new Pending(file, name, directory),
-                areaDirectory(userId, target.area()), userId, ip, folderId);
-    }
-
-    public List<DriveItem> getUploadHistory(String userId) {
-        List<DriveItem> items = new ArrayList<>(getView(userId, AREA_IN).getItems());
-        items.sort(Comparator.comparing(DriveItem::getUploadTime,
-                Comparator.nullsLast(Comparator.reverseOrder())));
-        return items;
-    }
-
     private static String abbreviate(String value, int max) {
         if (value == null) return null;
         return value.length() <= max ? value : value.substring(0, max);
@@ -1096,18 +1021,6 @@ public class FileService {
 
     public static String whenText(LocalDateTime time) {
         return time == null ? "-" : WHEN.format(time);
-    }
-
-    public Download downloadSharedFile(FileUpload file) throws IOException {
-        Path path = locate(file, file.getUserId());
-        if (path == null) throw new IOException("File is missing on disk");
-        return new Download(new UrlResource(path.toUri()), file.getFileName(), file.getFileType());
-    }
-
-    /** The key without "in/" or "auto/": what ShareService stores for a folder share. */
-    public String normalizeKey(String path) {
-        Location loc = parse(path);
-        return loc == null || loc.folderId() == null ? "" : keyOf(loc.folderId(), loc.sub());
     }
 
     public static String humanSize(long bytes) {
