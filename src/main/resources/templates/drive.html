@@ -85,7 +85,7 @@
         </svg>
         <h2 class="block-title">Recent</h2>
         <div class="hub recent">
-            <article class="hub-card recent-card" th:each="item : ${recent}"
+            <article class="hub-card recent-card" th:each="item, rs : ${recent}"
                      th:classappend="${item.folder} ? 'is-folder' : 'is-file'"
                      th:data-ext="${item.folder} ? '' : ${item.name.substring(item.name.lastIndexOf('.') + 1).toLowerCase()}">
                 <a th:if="${item.folder}" class="hub-link" th:href="@{${drive}(path=${item.path})}" th:title="${item.name}">
@@ -105,8 +105,7 @@
                     <strong class="hub-name" th:text="${item.name}">Photos</strong>
                     <span class="hub-meta" th:text="|${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'} • ${item.sizeText}|">3 files • 1.2 MB</span>
                 </a>
-                <a th:unless="${item.folder}" data-hard class="hub-link" th:href="@{|${drive}/download/${item.uploadId}|}"
-                   th:title="'Download ' + ${item.name}">
+                <div th:unless="${item.folder}" class="hub-link" th:title="${item.name}">
                     <span class="hub-chip">
                         <span class="art art-file" aria-hidden="true">
                             <svg viewBox="0 0 100 120">
@@ -119,7 +118,33 @@
                     </span>
                     <strong class="hub-name" th:text="${item.name}">report.pdf</strong>
                     <span class="hub-meta" th:text="${item.sizeText}">1.2 MB</span>
-                </a>
+                </div>
+
+                <!--/* Actions sit below the size line: Download, Share, Delete (same targets as the table below). */-->
+                <div class="hub-actions" th:unless="${item.system}">
+                    <a th:unless="${item.folder}" data-hard class="icon-action"
+                       th:href="@{|${drive}/download/${item.uploadId}|}"
+                       th:title="'Download ' + ${item.name}" th:aria-label="'Download ' + ${item.name}">
+                        <svg th:replace="~{fragments/layout :: icon('download')}"></svg>
+                    </a>
+                    <a th:if="${item.folder}" data-hard class="icon-action"
+                       th:href="@{${drive + '/download-folder'}(path=${item.path})}"
+                       th:title="'Download ' + ${item.name} + ' as zip'" th:aria-label="'Download ' + ${item.name} + ' as zip'">
+                        <svg th:replace="~{fragments/layout :: icon('archive')}"></svg>
+                    </a>
+                    <a class="icon-action"
+                       th:href="${item.folder} ? @{${drive + '/share'}(folder=${item.path}, path=${current})} : @{${drive + '/share'}(file=${item.uploadId}, path=${current})}"
+                       th:title="'Share ' + ${item.name}" th:aria-label="'Share ' + ${item.name}">
+                        <svg th:replace="~{fragments/layout :: icon('share')}"></svg>
+                    </a>
+                    <button type="button" class="icon-action danger"
+                            th:data-dialog-open="|rdel-${rs.index}|"
+                            th:title="'Delete ' + ${item.name}" th:aria-label="'Delete ' + ${item.name}">
+                        <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                    </button>
+
+                    <th:block th:replace="~{fragments/dialogs :: deleteDialog(|rdel-${rs.index}|, ${item}, ${drive})}"></th:block>
+                </div>
             </article>
         </div>
         </section>
@@ -178,24 +203,7 @@
                                         <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
                                     </button>
 
-                                    <dialog class="dialog" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
-                                        <form data-soft class="dialog-body" method="post"
-                                              th:action="${item.folder} ? @{${drive + '/delete-folder'}} : @{|${drive}/delete/${item.uploadId}|}">
-                                            <input type="hidden" name="path" th:if="${item.folder}" th:value="${item.path}">
-                                            <h3 class="dialog-title" th:id="|del-${st.index}-title|"
-                                                th:text="${item.folder} ? 'Delete this folder?' : 'Delete this file?'">Delete this file?</h3>
-                                            <p class="dialog-text">
-                                                <strong class="dialog-name" th:text="${item.name}">document.pdf</strong>
-                                                <span th:if="${item.folder}" th:text="|and its ${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'} will be removed.|">and its files will be removed.</span>
-                                                <span th:unless="${item.folder}">will be removed.</span>
-                                                This can't be undone.
-                                            </p>
-                                            <div class="form-actions">
-                                                <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
-                                                <button type="submit" class="btn btn-danger">Delete</button>
-                                            </div>
-                                        </form>
-                                    </dialog>
+                                    <th:block th:replace="~{fragments/dialogs :: deleteDialog(|del-${st.index}|, ${item}, ${drive})}"></th:block>
                                 </div>
                             </td>
                         </tr>

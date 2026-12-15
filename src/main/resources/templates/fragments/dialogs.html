@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+<!--/* Delete confirmation for one file or folder. Opened by a button with data-dialog-open="<id>" (shell.js).
+       id = unique dialog id, item = the DriveItem, drive = "/user/drive" or "/admin/drive". */-->
+<dialog th:fragment="deleteDialog(id, item, drive)" class="dialog dialog-confirm"
+        th:id="${id}" th:aria-labelledby="|${id}-title|" th:aria-describedby="|${id}-text|">
+    <form data-soft class="dialog-body" method="post"
+          th:action="${item.folder} ? @{${drive + '/delete-folder'}} : @{|${drive}/delete/${item.uploadId}|}">
+        <input type="hidden" name="path" th:if="${item.folder}" th:value="${item.path}">
+
+        <span class="dialog-badge" aria-hidden="true"><svg th:replace="~{fragments/layout :: icon('trash')}"></svg></span>
+
+        <h3 class="dialog-title" th:id="|${id}-title|"
+            th:text="${item.folder} ? 'Delete this folder?' : 'Delete this file?'">Delete this file?</h3>
+
+        <div class="dialog-target">
+            <svg th:replace="~{fragments/layout :: icon(${item.folder} ? 'folder' : 'file')}"></svg>
+            <strong class="dialog-name" th:text="${item.name}" th:title="${item.name}">document.pdf</strong>
+            <span class="dialog-meta" th:if="${item.folder}"
+                  th:text="|${item.fileCount} ${item.fileCount == 1 ? 'file' : 'files'}|">3 files</span>
+            <span class="dialog-meta" th:unless="${item.folder}" th:text="${item.sizeText}">1.2 MB</span>
+        </div>
+
+        <p class="dialog-text" th:id="|${id}-text|">
+            <span th:if="${item.folder}">The folder and everything inside it will be removed.</span>
+            <span th:unless="${item.folder}">This file will be removed.</span>
+            This can't be undone.
+        </p>
+
+        <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+            <button type="submit" class="btn btn-danger">
+                <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                Delete
+            </button>
+        </div>
+    </form>
+</dialog>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
