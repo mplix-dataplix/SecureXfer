@@ -121,60 +121,7 @@ public class ShareService {
         }
     }
 
-    public List<ShareItem> getReceived(String userId) {
-        return format(shareDAO.findReceived(nameOf(userId)));
-    }
-
-    public List<ShareItem> getSent(String userId) {
-        return format(shareDAO.findSent(nameOf(userId)));
-    }
-
-    public boolean unshare(String shareId, String ownerId) {
-        ShareKey key = ShareKey.parse(shareId);
-        return key != null && shareDAO.deleteByKeyAndSender(key, nameOf(ownerId)) == 1;
-    }
-
-    /** Sender or recipient of a file share only. */
-    public FileService.Download downloadShared(String shareId, String userId) throws IOException {
-        ShareKey key = ShareKey.parse(shareId);
-        ShareItem ref = key == null ? null : shareDAO.findAccessible(key, nameOf(userId));
-        if (ref == null || ref.isFolder()) throw new IOException("Share not found");
-        FileUpload file = fileDAO.findByUploadedByAndTimestamp(ref.getOwnerName(), ref.getSharedAt());
-        if (file == null) throw new IOException("Share not found");
-        return fileService.downloadSharedFile(file);
-    }
-
-    /** Sender or recipient of a folder share only. Everything under the folder, read from the sender's files. */
-    public FileService.FolderZip prepareSharedZip(String shareId, String userId) throws IOException {
-        ShareKey key = ShareKey.parse(shareId);
-        ShareItem ref = key == null ? null : shareDAO.findAccessible(key, nameOf(userId));
-        if (ref == null || !ref.isFolder()) throw new IOException("Share not found");
-        return fileService.folderOf(ref.getOwnerName(), ref.getSourcePath());
-    }
-
     /* ------------------------------------------------ history pages */
-
-    public HistoryPage<ShareItem> getReceivedPage(String userId, LocalDate from, LocalDate to,
-                                                  String sender, String within, String sort, String dir, int page, int size) {
-        String me = nameOf(userId);
-        HistoryFilter f = filter(from, to, sender, within, null, sort, dir);
-        int sz = safeSize(size);
-        int total = shareDAO.countReceived(me, f);
-        int totalPages = totalPages(total, sz);
-        int p = clamp(page, totalPages);
-        return new HistoryPage<>(format(shareDAO.findReceivedPage(me, f, sz, (p - 1) * sz)), p, sz, total, totalPages);
-    }
-
-    public HistoryPage<ShareItem> getSentPage(String userId, LocalDate from, LocalDate to,
-                                              String recipient, String within, String sort, String dir, int page, int size) {
-        String me = nameOf(userId);
-        HistoryFilter f = filter(from, to, recipient, within, null, sort, dir);
-        int sz = safeSize(size);
-        int total = shareDAO.countSent(me, f);
-        int totalPages = totalPages(total, sz);
-        int p = clamp(page, totalPages);
-        return new HistoryPage<>(format(shareDAO.findSentPage(me, f, sz, (p - 1) * sz)), p, sz, total, totalPages);
-    }
 
     /** Admin report: every share on the system (names and times only), newest first. */
     public HistoryPage<ShareItem> getReportPage(LocalDate from, LocalDate to, String person, String within,
@@ -185,16 +132,6 @@ public class ShareService {
         int totalPages = totalPages(total, sz);
         int p = clamp(page, totalPages);
         return new HistoryPage<>(format(shareDAO.findAllPage(f, sz, (p - 1) * sz)), p, sz, total, totalPages);
-    }
-
-    public List<ShareItem> getSentForExport(String userId, LocalDate from, LocalDate to,
-                                            String recipient, String within, List<String> ids, String sort, String dir) {
-        return format(shareDAO.findSentPage(nameOf(userId), filter(from, to, recipient, within, ids, sort, dir), EXPORT_LIMIT, 0));
-    }
-
-    public List<ShareItem> getReceivedForExport(String userId, LocalDate from, LocalDate to,
-                                                String sender, String within, List<String> ids, String sort, String dir) {
-        return format(shareDAO.findReceivedPage(nameOf(userId), filter(from, to, sender, within, ids, sort, dir), EXPORT_LIMIT, 0));
     }
 
     public List<ShareItem> getReportForExport(LocalDate from, LocalDate to, String person, String within,

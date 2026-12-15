@@ -59,7 +59,6 @@ public class ShareReportController {
                          @RequestParam(required = false) String sort,
                          @RequestParam(required = false) String dir) {
         return CsvExport.download("share-reports",
-                shareService.getReportForExport(from, to, person, within, ids, sort, dir),
-                CsvExport.Mode.REPORT);
+                shareService.getReportForExport(from, to, person, within, ids, sort, dir));
     }
 }

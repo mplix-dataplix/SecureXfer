@@ -11,29 +11,25 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Turns share rows into a downloadable CSV file. */
+/** Turns admin report rows (shares and upload history) into a downloadable CSV file. */
 public final class CsvExport {
-
-    public enum Mode { SENT, RECEIVED, REPORT }
 
     private CsvExport() { }
 
-    public static ResponseEntity<byte[]> download(String baseName, List<ShareItem> items, Mode mode) {
-        return respond(baseName, build(items, mode));
+    /** Admin share report: every share, with sender and recipient. */
+    public static ResponseEntity<byte[]> download(String baseName, List<ShareItem> items) {
+        return respond(baseName, build(items));
     }
 
-    /** Upload history. withUser adds the "Uploaded by" column (admin, all users). */
-    public static ResponseEntity<byte[]> downloadFiles(String baseName, List<FileHistoryItem> items, boolean withUser) {
+    /** Upload history of all users (admin). */
+    public static ResponseEntity<byte[]> downloadFiles(String baseName, List<FileHistoryItem> items) {
         StringBuilder sb = new StringBuilder("\uFEFF");
-        if (withUser) row(sb, "SL No", "Name", "Type", "Size", "Uploaded by", "IP address", "Uploaded on", "Status");
-        else          row(sb, "SL No", "Name", "Type", "Size", "IP address", "Uploaded on", "Status");
+        row(sb, "SL No", "Name", "Type", "Size", "Uploaded by", "IP address", "Uploaded on", "Status");
         int n = 1;
         for (FileHistoryItem f : items) {
             String sl = String.valueOf(n++);
             String type = f.isFolder() ? "Folder" : "File";
-            if (withUser) row(sb, sl, f.getFileName(), type, f.getSizeText(), f.getUploadedBy(),
-                    f.getIpAddress(), f.getUploadedText(), f.getStatusText());
-            else          row(sb, sl, f.getFileName(), type, f.getSizeText(),
+            row(sb, sl, f.getFileName(), type, f.getSizeText(), f.getUploadedBy(),
                     f.getIpAddress(), f.getUploadedText(), f.getStatusText());
         }
         return respond(baseName, sb.toString());
@@ -49,24 +45,13 @@ public final class CsvExport {
                 .body(body);
     }
 
-    private static String build(List<ShareItem> items, Mode mode) {
+    private static String build(List<ShareItem> items) {
         StringBuilder sb = new StringBuilder("\uFEFF");   // BOM so Excel reads UTF-8 correctly
-
-        switch (mode) {
-            case SENT     -> row(sb, "SL No", "Name", "Size", "Shared with", "Shared on", "Status");
-            case RECEIVED -> row(sb, "SL No", "Name", "Size", "Shared by", "Shared on", "Status");
-            case REPORT   -> row(sb, "SL No", "Name", "Size", "Shared by", "Shared with", "Shared on", "Status");
-        }
-
+        row(sb, "SL No", "Name", "Size", "Shared by", "Shared with", "Shared on", "Status");
         int n = 1;
         for (ShareItem s : items) {
-            String sl = String.valueOf(n++);
-            switch (mode) {
-                case SENT, RECEIVED -> row(sb, sl, s.getFileName(), s.getSizeText(), s.getUsername(),
-                        s.getSharedText(), s.getStatusText());
-                case REPORT -> row(sb, sl, s.getFileName(), s.getSizeText(), s.getOwnerName(),
-                        s.getRecipientName(), s.getSharedText(), s.getStatusText());
-            }
+            row(sb, String.valueOf(n++), s.getFileName(), s.getSizeText(), s.getOwnerName(),
+                    s.getRecipientName(), s.getSharedText(), s.getStatusText());
         }
         return sb.toString();
     }

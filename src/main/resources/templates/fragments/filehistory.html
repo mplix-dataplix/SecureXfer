@@ -3,7 +3,7 @@
 <!--/*
     Upload history fragments (files, UPLOADED + DELETED). Same look as sharelist.html.
     Audit records only: no download or other actions. An uploaded folder is one row, not its files.
-    Model: rows, pg, allUsers, from, to, person, within, statusFilter, sort, dir, pageSizes.
+    Model: rows, pg, from, to, person, within, statusFilter, sort, dir, pageSizes.
 */-->
 <body>
 
@@ -54,7 +54,7 @@
         <label for="f-to">End date</label>
         <input id="f-to" class="form-control" type="date" name="to" th:value="${to}">
     </div>
-    <div class="filter-field filter-person" th:if="${allUsers}">
+    <div class="filter-field filter-person">
         <label for="f-person">Uploaded by</label>
         <input id="f-person" class="form-control" type="text" name="person" maxlength="100"
                th:value="${person}" placeholder="Username">
@@ -80,7 +80,7 @@
             <option value="date"   th:selected="${sort == 'date'}">Uploaded on</option>
             <option value="name"   th:selected="${sort == 'name'}">Name</option>
             <option value="size"   th:selected="${sort == 'size'}">Size</option>
-            <option th:if="${allUsers}" value="person" th:selected="${sort == 'person'}">Uploaded by</option>
+            <option value="person" th:selected="${sort == 'person'}">Uploaded by</option>
             <option value="ip"     th:selected="${sort == 'ip'}">IP address</option>
             <option value="status" th:selected="${sort == 'status'}">Status</option>
         </select>
@@ -119,9 +119,7 @@
                 <th class="lt-sl" scope="col">SL No</th>
                 <th th:replace="~{fragments/filehistory :: sortTh('Name', 'name', ${action})}"></th>
                 <th th:replace="~{fragments/filehistory :: sortTh('Size', 'size', ${action})}"></th>
-                <th:block th:if="${allUsers}">
-                    <th th:replace="~{fragments/filehistory :: sortTh('Uploaded by', 'person', ${action})}"></th>
-                </th:block>
+                <th th:replace="~{fragments/filehistory :: sortTh('Uploaded by', 'person', ${action})}"></th>
                 <th th:replace="~{fragments/filehistory :: sortTh('IP address', 'ip', ${action})}"></th>
                 <th th:replace="~{fragments/filehistory :: sortTh('Uploaded on', 'date', ${action})}"></th>
                 <th th:replace="~{fragments/filehistory :: sortTh('Status', 'status', ${action})}"></th>
@@ -139,13 +137,13 @@
                     </div>
                 </td>
                 <td class="meta" data-label="Size" th:text="${row.sizeText}">1.2 MB</td>
-                <td th:if="${allUsers}" data-label="Uploaded by"><span th:replace="~{fragments/sharelist :: who(${row.uploadedBy})}"></span></td>
+                <td data-label="Uploaded by"><span th:replace="~{fragments/sharelist :: who(${row.uploadedBy})}"></span></td>
                 <td class="meta" data-label="IP address" th:text="${row.ipAddress}">127.0.0.1</td>
                 <td class="meta" data-label="Uploaded on" th:text="${row.uploadedText}">04 Dec 2026, 11:37</td>
                 <td data-label="Status"><span th:replace="~{fragments/filehistory :: status(${row})}"></span></td>
             </tr>
             <tr th:if="${#lists.isEmpty(rows)}">
-                <td th:colspan="${allUsers ? 8 : 7}" class="table-empty">No uploads match your filters.</td>
+                <td colspan="8" class="table-empty">No uploads match your filters.</td>
             </tr>
         </tbody>
     </table>

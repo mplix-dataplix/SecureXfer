@@ -6,10 +6,10 @@
 <main class="content">
     <div class="container">
         <section class="panel">
-            <header th:replace="~{fragments/filehistory :: head(${allUsers} ? 'Upload history (all users)' : 'Upload history', ${allUsers} ? 'Every file uploaded by every user, including deleted ones.' : 'Everything you have uploaded, including files you deleted.', |${navBase}/uploads|)}"></header>
-            <form th:replace="~{fragments/filehistory :: filters(|${navBase}/uploads|)}"></form>
-            <div th:replace="~{fragments/filehistory :: historyTable(${rows}, |${navBase}/uploads|)}"></div>
-            <nav th:replace="~{fragments/filehistory :: pager(|${navBase}/uploads|)}"></nav>
+            <header th:replace="~{fragments/filehistory :: head('Upload history (all users)', 'Every file uploaded by every user, including deleted ones.', '/admin/uploads')}"></header>
+            <form th:replace="~{fragments/filehistory :: filters('/admin/uploads')}"></form>
+            <div th:replace="~{fragments/filehistory :: historyTable(${rows}, '/admin/uploads')}"></div>
+            <nav th:replace="~{fragments/filehistory :: pager('/admin/uploads')}"></nav>
         </section>
     </div>
 </main>

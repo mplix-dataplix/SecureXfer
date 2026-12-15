@@ -112,13 +112,9 @@
                 <a th:href="@{${drive}(path='out')}">out</a>
                 <a th:if="${isAdmin}" th:href="@{${drive}(path='auto')}">auto</a>
             </div>
-            <a class="side-link" title="Upload history" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
+            <a class="side-link" title="Upload history" th:if="${isAdmin}" th:href="@{/admin/uploads}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('upload')}"></svg>
                 <span class="lbl">Upload history</span>
-            </a>
-            <a class="side-link" title="Shared history" th:href="@{|${navBase}/shared|}" th:classappend="${active == 'shared'} ? 'active'" th:aria-current="${active == 'shared'} ? 'page'">
-                <svg th:replace="~{fragments/layout :: icon('share')}"></svg>
-                <span class="lbl">Shared history</span>
             </a>
             <a class="side-link" title="Share reports" th:if="${isAdmin}" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" th:aria-current="${active == 'share-reports'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
@@ -181,8 +177,7 @@
                     <th:block th:case="'dashboard'">Dashboard</th:block>
                     <th:block th:case="'drive'">My Drive</th:block>
                     <th:block th:case="'uploads'">Upload history</th:block>
-                    <th:block th:case="'shared'">Shared history</th:block>
-                    <th:block th:case="'share-reports'">Share reports</th:block>
+                                        <th:block th:case="'share-reports'">Share reports</th:block>
                     <th:block th:case="'accounts-add'">Add user</th:block>
                     <th:block th:case="'accounts-reset'">Reset password</th:block>
                     <th:block th:case="'accounts-users'">Profile configuration</th:block>
@@ -199,11 +194,8 @@
                 
             </label>
             <nav class="seg" aria-label="Shortcuts">
-                <a th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" title="Upload history" aria-label="Upload history">
+                <a th:if="${isAdmin}" th:href="@{/admin/uploads}" th:classappend="${active == 'uploads'} ? 'active'" title="Upload history" aria-label="Upload history">
                     <svg th:replace="~{fragments/layout :: icon('upload')}"></svg>
-                </a>
-                <a th:href="@{|${navBase}/shared|}" th:classappend="${active == 'shared'} ? 'active'" title="Shared history" aria-label="Shared history">
-                    <svg th:replace="~{fragments/layout :: icon('share')}"></svg>
                 </a>
                 <a th:if="${isAdmin}" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" title="Share reports" aria-label="Share reports">
                     <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>

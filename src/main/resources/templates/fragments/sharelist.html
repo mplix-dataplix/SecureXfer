@@ -28,8 +28,8 @@
     </div>
 </header>
 
-<!--/* Filters: GET form, so every filter stays in the URL. Time and Per page submit on change (shell.js). */-->
-<form th:fragment="filters(action, personLabel, personPlaceholder, report)"
+<!--/* Filters: GET form, so every filter stays in the URL. Time, Per page, Sort and Order submit on change (shell.js). */-->
+<form th:fragment="filters(action)"
       th:action="@{${action}}" method="get" class="panel-filters">
     <div class="filter-field filter-window">
         <label for="f-within">Time</label>
@@ -51,9 +51,9 @@
         <input id="f-to" class="form-control" type="date" name="to" th:value="${to}">
     </div>
     <div class="filter-field filter-person">
-        <label for="f-person" th:text="${personLabel}">Shared by</label>
+        <label for="f-person">User</label>
         <input id="f-person" class="form-control" type="text" name="person" maxlength="100"
-               th:value="${person}" th:placeholder="${personPlaceholder}">
+               th:value="${person}" placeholder="Sender or recipient">
     </div>
     <div class="filter-field filter-size">
         <label for="f-size">Per page</label>
@@ -69,11 +69,8 @@
             <option value="date"   th:selected="${sort == 'date'}">Uploaded on</option>
             <option value="name"   th:selected="${sort == 'name'}">Name</option>
             <option value="size"   th:selected="${sort == 'size'}">Size</option>
-            <th:block th:if="${report}">
-                <option value="owner"     th:selected="${sort == 'owner'}">Shared by</option>
-                <option value="recipient" th:selected="${sort == 'recipient'}">Shared with</option>
-            </th:block>
-            <option th:unless="${report}" value="person" th:selected="${sort == 'person'}" th:text="${personLabel}">Shared with</option>
+            <option value="owner"     th:selected="${sort == 'owner'}">Shared by</option>
+            <option value="recipient" th:selected="${sort == 'recipient'}">Shared with</option>
             <option value="status" th:selected="${sort == 'status'}">Status</option>
         </select>
     </div>
@@ -114,36 +111,6 @@
 <!--/* Queued / Shared / Failed pill. */-->
 <span th:fragment="status(share)" class="pill" th:text="${share.statusText}"
       th:classappend="${share.status == 'QUEUED'} ? 'warn' : (${share.status == 'FAILED'} ? 'danger' : 'ok')">Shared</span>
-
-<div th:fragment="historyTable(rows, personLabel, empty, action)" class="list-wrap">
-    <table class="list-table">
-        <thead>
-            <tr>
-                <th class="lt-pick" scope="col"><span class="sr-only">Select</span></th>
-                <th class="lt-sl" scope="col">SL No</th>
-                <th th:replace="~{fragments/sharelist :: sortTh('Name', 'name', ${action})}"></th>
-                <th th:replace="~{fragments/sharelist :: sortTh('Size', 'size', ${action})}"></th>
-                <th th:replace="~{fragments/sharelist :: sortTh(${personLabel}, 'person', ${action})}"></th>
-                <th th:replace="~{fragments/sharelist :: sortTh('Uploaded on', 'date', ${action})}"></th>
-                <th th:replace="~{fragments/sharelist :: sortTh('Status', 'status', ${action})}"></th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr th:each="share, st : ${rows}">
-                <td class="lt-pick"><input type="checkbox" class="pick pick-row" name="ids" form="selectForm" th:value="${share.shareId}" aria-label="Select this row"></td>
-                <td class="lt-sl meta" th:text="${st.count}">1</td>
-                <td class="lt-name"><div th:replace="~{fragments/sharelist :: fileCell(${share})}"></div></td>
-                <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
-                <td th:attr="data-label=${personLabel}"><span th:replace="~{fragments/sharelist :: who(${share.username})}"></span></td>
-                <td class="meta" data-label="Uploaded on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
-                <td data-label="Status"><span th:replace="~{fragments/sharelist :: status(${share})}"></span></td>
-            </tr>
-            <tr th:if="${#lists.isEmpty(rows)}">
-                <td colspan="7" class="table-empty" th:text="${empty}">Nothing here yet.</td>
-            </tr>
-        </tbody>
-    </table>
-</div>
 
 <!--/* Admin report: every share, with both people. No download links. */-->
 <div th:fragment="reportTable(rows, empty, action)" class="list-wrap">
