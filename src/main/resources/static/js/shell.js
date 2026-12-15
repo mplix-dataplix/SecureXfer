@@ -89,26 +89,75 @@
         return { startedAt: Date.now(), total: 0, done: 0, count: 0, index: 0, cancelled: false, finished: false };
     }
 
-    /** Add the files chosen in a form to the queue and start uploading. */
-    function enqueue(form) {
-        const input = form.querySelector('input[type="file"]');
-        const files = Array.from(input.files);
-        if (!files.length) return;
-        const parentKey = form.querySelector('input[name="parentKey"]')?.value ?? '';
-        const isFolder = input.hasAttribute('webkitdirectory');
-        const atTop = !parentKey || /^(in|out|auto)\/?$/.test(parentKey);   // not inside an existing folder
-        const folderId = isFolder && atTop ? uuid() : '';   // one id ties a new top-level folder's files together
-        if (!batch || batch.finished) batch = newBatch();
-        for (const file of files) {
-            queue.push({
-                file, url: form.dataset.uploadUrl, parentKey, folderId,
-                name: isFolder ? (file.webkitRelativePath || file.name) : file.name,
-            });
-            batch.total += file.size;
-            batch.count++;
+    async function enqueue(form) {
+    const input = form.querySelector('input[type="file"]');
+    const files = Array.from(input.files);
+    if (!files.length) return;
+    const parentKey = form.querySelector('input[name="parentKey"]')?.value ?? '';
+    const isFolder = input.hasAttribute('webkitdirectory');
+    const atTop = !parentKey || /^(in|out|auto)\/?$/.test(parentKey);
+    const folderId = isFolder && atTop ? uuid() : '';
+    const items = files.map((file) => ({
+        file, url: form.dataset.uploadUrl, parentKey, folderId, overwrite: false,
+        name: isFolder ? (file.webkitRelativePath || file.name) : file.name,
+    }));
+    form.reset();
+
+    const clashes = await findConflicts(form.dataset.uploadUrl, parentKey, items);
+    let toQueue = items;
+    if (clashes.size) {
+        const ok = await confirmOverwrite([...clashes]);
+        toQueue = [];
+        for (const it of items) {
+            if (!clashes.has(it.name)) toQueue.push(it);
+            else if (ok) { it.overwrite = true; toQueue.push(it); }
         }
-        form.reset();
-        if (!running) run();
+    }
+    if (!toQueue.length) return;
+
+    if (!batch || batch.finished) batch = newBatch();
+    for (const it of toQueue) {
+        queue.push(it);
+        batch.total += it.file.size;
+        batch.count++;
+    }
+    if (!running) run();
+}
+
+/** Names that already exist in the target folder (empty set if the check fails: the server still refuses clashes). */
+async function findConflicts(uploadUrl, parentKey, items) {
+    try {
+        const res = await fetch(uploadUrl.replace(/\/upload$/, '/upload-check'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json',
+                       'X-Requested-With': 'XMLHttpRequest', [CSRF.header]: CSRF.token },
+            body: JSON.stringify({ parentKey, names: items.map((i) => i.name) }),
+        });
+        if (!res.ok) return new Set();
+        return new Set((await res.json()).conflicts || []);
+    } catch {
+        return new Set();
+    }
+}
+
+    /** Resolves true when the person chooses Overwrite; Cancel, Esc or a click outside resolves false. */
+    function confirmOverwrite(names) {
+        const dlg = $('overwriteDialog');
+        if (!dlg) {
+            return Promise.resolve(window.confirm('File already exists, on proceeding file contents will be overwritten.'));
+        }
+        $('overwriteName').textContent = names.length === 1 ? names[0] : `${names.length} files`;
+        $('overwriteMore').hidden = names.length === 1;
+        const list = $('overwriteList');
+        list.replaceChildren(...names.slice(0, 4).map((n) => Object.assign(document.createElement('li'), { textContent: n })));
+        if (names.length > 4) {
+            list.append(Object.assign(document.createElement('li'), { textContent: `and ${names.length - 4} more` }));
+        }
+        return new Promise((resolve) => {
+            dlg.returnValue = '';
+            dlg.addEventListener('close', () => resolve(dlg.returnValue === 'overwrite'), { once: true });
+            dlg.showModal();
+        });
     }
 
     /** Upload one file. Resolves with {} on success, or { error, fatal?, cancelled? }. */
@@ -141,7 +190,8 @@
             const data = new FormData();
             data.append('parentKey', item.parentKey);
             data.append('newFolderId', item.folderId);
-            data.append('file', item.file, item.name);   // the name carries the folder path
+            data.append('file', item.file, item.name);   
+            data.append('overwrite', item.overwrite ? 'true' : 'false');
             render();
             xhr.send(data);
         });

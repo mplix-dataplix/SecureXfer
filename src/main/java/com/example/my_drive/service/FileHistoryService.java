@@ -39,7 +39,7 @@ public class FileHistoryService {
     public static String statusKey(String status) {
         if (status == null) return "";
         String s = status.trim().toUpperCase();
-        return s.equals(FileDAO.UPLOADED) || s.equals(FileDAO.DELETED) ? s : "";
+        return s.equals(FileDAO.UPLOADED) || s.equals(FileDAO.DELETED) || s.equals(FileDAO.OVERWRITTEN) ? s : "";
     }
 
     /**

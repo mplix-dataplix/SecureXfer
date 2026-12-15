@@ -65,6 +65,7 @@
             <option value=""         th:selected="${statusFilter == ''}">All</option>
             <option value="UPLOADED" th:selected="${statusFilter == 'UPLOADED'}">Uploaded</option>
             <option value="DELETED"  th:selected="${statusFilter == 'DELETED'}">Deleted</option>
+            <option value="OVERWRITTEN" th:selected="${statusFilter == 'OVERWRITTEN'}">Overwritten</option>
         </select>
     </div>
     <div class="filter-field filter-size">
@@ -107,10 +108,12 @@
     </a>
 </th>
 
-<!--/* UPLOADED: normal pill. DELETED: grey pill (.pill.muted, see uploads-history.css). */-->
-<span th:fragment="status(row)" class="pill" th:text="${row.statusText}"
-      th:classappend="${row.deleted} ? 'muted' : 'ok'">Uploaded</span>
-
+<
+<span th:fragment="status(row)" class="pill"
+      th:text="${row.statusText}"
+      th:classappend="${row.deleted} ? 'muted' : (${row.overwritten} ? 'warn' : 'ok')">
+    Uploaded
+</span>
 <div th:fragment="historyTable(rows, action)" class="list-wrap">
     <table class="list-table">
         <thead>

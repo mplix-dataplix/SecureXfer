@@ -1033,6 +1033,10 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
 .stat-note { margin-top: .1rem; font-size: .88rem; line-height: 1.4; color: var(--ink-3); }
 .stat-tile.is-zero .stat-number { color: var(--ink-3); }
 
+.dialog-badge.warn { background: var(--warn-bg); color: var(--warn-text); box-shadow: 0 0 0 .5rem rgba(217, 119, 6, .10); }
+.dialog-list { max-width: 100%; margin: .8rem 0 0; padding: 0; list-style: none; font-size: .85rem; color: var(--ink-3); }
+.dialog-list li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* only the small icon chip carries the status colour */
 .stat-uploaded .card-icon { background: #eaf1fd;         border-color: transparent; color: var(--blue); }
 .stat-queued   .card-icon { background: var(--warn-bg);    border-color: transparent; color: var(--warn); }

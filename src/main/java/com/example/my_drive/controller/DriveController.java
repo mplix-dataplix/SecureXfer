@@ -23,6 +23,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -257,9 +258,10 @@ public class DriveController {
     @ResponseBody
     public ResponseEntity<Map<String, String>> uploadOne(Authentication authentication, HttpServletRequest request,
                                                          @RequestParam("file") MultipartFile file,
-                                                         @RequestParam(defaultValue = "") String parentKey) {
+                                                         @RequestParam(defaultValue = "") String parentKey,
+                                                        @RequestParam(defaultValue = "false") boolean overwrite) {
         try {
-            fileService.uploadOne(file, userId(authentication), request.getRemoteAddr(), parentKey);
+            fileService.uploadOne(file, userId(authentication), request.getRemoteAddr(), parentKey, overwrite);
             return ResponseEntity.ok(Map.of("status", "ok"));
         } catch (IllegalArgumentException e) {
             String message = e.getMessage() == null ? "Upload failed." : e.getMessage();
@@ -267,6 +269,20 @@ public class DriveController {
         } catch (IOException e) {
             log.error("Upload failed", e);
             return ResponseEntity.internalServerError().body(Map.of("error", "Upload failed. Please try again."));
+        }
+    }
+
+    record UploadCheck(String parentKey, List<String> names) { }
+
+    @PostMapping("/upload-check")
+    @ResponseBody
+    public Map<String, List<String>> uploadCheck(Authentication authentication, @RequestBody UploadCheck body) {
+        try {
+            List<String> names = body.names() == null ? List.of() : body.names();
+            return Map.of("conflicts", fileService.findConflicts(userId(authentication),
+                    body.parentKey() == null ? "" : body.parentKey(), names));
+        } catch (IllegalArgumentException e) {
+            return Map.of("conflicts", List.of());      // the upload itself will report the real problem
         }
     }
 }

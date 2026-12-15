@@ -1,6 +1,8 @@
 package com.example.my_drive.dao;
 
 import com.example.my_drive.model.FileUpload;
+import com.example.my_drive.model.Stamp;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -23,6 +25,7 @@ public class FileDAO {
 
     public static final String UPLOADED = "UPLOADED";
     public static final String DELETED = "DELETED";
+    public static final String OVERWRITTEN = "OVERWRITTEN";
 
     /**
      * What an Upload history query looks at. username null = every user. status null = both statuses.
@@ -114,6 +117,27 @@ public class FileDAO {
                 newPrefix, len + 1, len, oldPrefix);
     }
 
+    /** A live file in one folder with exactly this name. dirPrefix = folder's full path ending in "/". */
+    public FileUpload findLiveByName(String username, String dirPrefix, String fileName) {
+        int dirLen = dirPrefix.codePointCount(0, dirPrefix.length());
+        List<FileUpload> rows = jdbcTemplate.query(
+                "select " + COLUMNS + " from files where uploaded_by = ? and status = 'UPLOADED' "
+                        + "and filename not like '%/' and binary left(filename, ?) = binary ? "
+                        + "and locate('/', substring(filename, ?, ?)) = 0 "      // the timestamp part sits directly in this folder
+                        + "and binary substring(filename, ?) = binary ? limit 1",
+                MAPPER, username, dirLen, dirPrefix,
+                dirLen + 1, Stamp.PREFIX_LENGTH,
+                dirLen + Stamp.PREFIX_LENGTH + 1, fileName);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /** The old version of a file that was replaced by a new upload: the row stays, with status OVERWRITTEN. */
+    public int markOverwritten(String username, LocalDateTime stamp) {
+        return jdbcTemplate.update(
+                "update files set status = 'OVERWRITTEN' where uploaded_by = ? and upload_timestamp = ? and status = 'UPLOADED'",
+                username, Timestamp.valueOf(stamp));
+    }
+
     /** How many files a person has (folder rows are not counted); with a status, only those with that status. */
     public long count(String username, String status) {
         Long n = status == null
@@ -192,7 +216,7 @@ public class FileDAO {
         // while that folder is live every file in it belongs to it, and once it is deleted so do its deleted files.
         sql.append(" and (f.filename like '%/' or not exists (select 1 from files d")
            .append(" where d.uploaded_by = f.uploaded_by and d.filename like '%/'")
-           .append(" and (d.status = 'UPLOADED' or f.status = 'DELETED')")
+           .append(" and (d.status = 'UPLOADED' or f.status <> 'UPLOADED')")
            .append(" and binary left(f.filename, char_length(d.filename)) = binary d.filename))");
         if (f.username() != null) {
             sql.append(" and f.uploaded_by = ?");

@@ -37,8 +37,10 @@ public class FileHistoryItem {
     public void setFolder(boolean folder) { this.folder = folder; }
 
     public boolean isDeleted() { return "DELETED".equals(status); }
-    public String getStatusText() { return isDeleted() ? "Deleted" : "Uploaded"; }
 
+
+    public boolean isOverwritten() { return "OVERWRITTEN".equals(status); }
+    public String getStatusText() { return isDeleted() ? "Deleted" : isOverwritten() ? "Overwritten" : "Uploaded"; }
     /** Lower-case extension, for the file icon colour. */
     public String getExt() {
         if (folder) return "";

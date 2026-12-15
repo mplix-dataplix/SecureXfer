@@ -417,7 +417,8 @@ public class FileService {
     }
 
     /** One file, sent by the background uploader. A folder upload sends "Folder/sub/file.txt" names. */
-    public void uploadOne(MultipartFile file, String userId, String ip, String parentKey) throws IOException {
+    public void uploadOne(MultipartFile file, String userId, String ip, String parentKey, boolean overwrite)
+            throws IOException {
         if (isUnnamed(file)) throw new IllegalArgumentException("Select a file.");
         String parent = uploadTarget(userId, parentKey);
 
@@ -430,7 +431,41 @@ public class FileService {
         if (parent.isEmpty()) rejectReservedName(directory);
         String name = checkName(path.substring(slash + 1));
         enforceLimits(userDAO.findById(userId), name, file.getSize());
-        store(new Pending(file, name, directory, topFolderKey(parent, path)), userRootFor(userId), usernameFor(userId), ip);
+        store(new Pending(file, name, directory, topFolderKey(parent, path)),
+                userRootFor(userId), usernameFor(userId), ip, overwrite);
+    }
+
+    /** Which of these names (relative to parentKey; folder uploads carry their path) already exist as live files. */
+    public List<String> findConflicts(String userId, String parentKey, List<String> names) {
+        String parent = uploadTarget(userId, parentKey);
+        String username = usernameFor(userId);
+        Path root = userRootFor(userId);
+        List<String> clashes = new ArrayList<>();
+        for (String raw : names) {
+            try {
+                String path = safePath(raw);
+                int slash = path.lastIndexOf('/');
+                String directory = join(parent, slash < 0 ? "" : path.substring(0, slash));
+                if (findExisting(root, username, directory, path.substring(slash + 1)) != null) clashes.add(raw);
+            } catch (IllegalArgumentException ignored) {
+                // invalid names are rejected by the upload itself
+            }
+        }
+        return clashes;
+    }
+
+    /** The live file with this name in this folder, or null. */
+    private FileUpload findExisting(Path root, String username, String directory, String fileName) {
+        Path dir = directory.isEmpty() ? root : root.resolve(directory).normalize();
+        if (!dir.startsWith(root)) return null;
+        return fileDAO.findLiveByName(username, slashed(dir) + "/", fileName);
+    }
+
+    /** The old version after an overwrite: gone from disk, row kept with status OVERWRITTEN. */
+    private boolean retireOverwritten(FileUpload old, Path root) {
+        if (!removeFromDisk(old, root)) return false;
+        shareDAO.reanchorFolderShares(old.getUploadTimestamp());
+        return fileDAO.markOverwritten(old.getUploadedBy(), old.getUploadTimestamp()) == 1;
     }
 
     /**
@@ -466,8 +501,13 @@ public class FileService {
             }
         }
         Path root = userRootFor(userId);
+        for (Pending p : pending) {                       // this path never overwrites: refuse clashes up front
+            if (findExisting(root, owner.getUsername(), p.directory(), p.fileName()) != null) {
+                throw new IllegalArgumentException(p.fileName() + ": a file with this name already exists here.");
+            }
+        }
         for (Pending p : pending) {
-            store(p, root, owner.getUsername(), ip);
+            store(p, root, owner.getUsername(), ip, false);
         }
         return pending.size();
     }
@@ -476,7 +516,7 @@ public class FileService {
      * Saves one file as &lt;directory&gt;/&lt;timestamp&gt;_&lt;name&gt; and adds its row to the files table.
      * The timestamp is made here, once, and is the file's upload_timestamp from now on.
      */
-    private void store(Pending p, Path root, String username, String ip) throws IOException {
+    private void store(Pending p, Path root, String username, String ip, boolean overwrite) throws IOException {
         Path directory = p.directory().isEmpty() ? root : root.resolve(p.directory()).normalize();
         if (!directory.startsWith(root)) throw new IOException("Invalid destination directory");
 
@@ -485,6 +525,11 @@ public class FileService {
         if (!destination.startsWith(root)) throw new IOException("Invalid file destination");
         String filename = slashed(destination);
         if (filename.length() > MAX_PATH_LENGTH) throw new IllegalArgumentException("The path is too long.");
+
+        FileUpload existing = findExisting(root, username, p.directory(), p.fileName());   // before the new row exists
+        if (existing != null && !overwrite) {
+            throw new IllegalArgumentException("A file with this name already exists here.");
+        }
 
         // A file of an uploaded folder: the folder gets its own row (made by the first file), so Upload history
         // can show the folder as one entry.
@@ -497,7 +542,13 @@ public class FileService {
             if (fileDAO.save(newRow(stamp, filename, abbreviate(ip, 45), username, p.file().getSize())) != 1) {
                 throw new IOException("File information could not be saved");
             }
-            if (folder != null) fileDAO.addToSize(username, folder.stamp(), p.file().getSize());
+            if (existing != null && !retireOverwritten(existing, root)) {
+                throw new IOException("The old file could not be replaced");   // the catch below undoes the new copy
+            }
+            if (folder != null) {
+                fileDAO.addToSize(username, folder.stamp(),
+                        p.file().getSize() - (existing == null ? 0 : existing.getFileSize()));
+            }
         } catch (RuntimeException | IOException e) {
             Files.deleteIfExists(destination);                       // never leave an orphan file on disk
             try {

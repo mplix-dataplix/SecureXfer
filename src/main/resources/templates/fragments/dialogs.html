@@ -39,6 +39,28 @@
     </form>
 </dialog>
 
+<!--/* Same name already in this folder (shell.js confirmOverwrite). Overwrite = submit value "overwrite". */-->
+<dialog th:fragment="overwriteDialog" id="overwriteDialog" class="dialog dialog-confirm"
+        aria-labelledby="overwriteTitle" aria-describedby="overwriteText">
+    <form method="dialog" class="dialog-body">
+        <span class="dialog-badge warn" aria-hidden="true"><svg th:replace="~{fragments/layout :: icon('upload')}"></svg></span>
+        <h3 class="dialog-title" id="overwriteTitle">File already exists</h3>
+        <div class="dialog-target">
+            <svg th:replace="~{fragments/layout :: icon('file')}"></svg>
+            <strong class="dialog-name" id="overwriteName">report.txt</strong>
+        </div>
+        <p class="dialog-text" id="overwriteText">
+            On proceeding, the file contents will be overwritten. This can't be undone.
+            <span id="overwriteMore" hidden>Choosing Cancel skips these files.</span>
+        </p>
+        <ul class="dialog-list" id="overwriteList"></ul>
+        <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+            <button type="submit" class="btn btn-primary" value="overwrite">Overwrite</button>
+        </div>
+    </form>
+</dialog>
+
 </body>
 </html>
 

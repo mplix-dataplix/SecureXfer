@@ -38,10 +38,10 @@ CREATE TABLE IF NOT EXISTS files (
     ip_address       VARCHAR(45)   NULL,
     uploaded_by      VARCHAR(30)   NOT NULL,                  -- username
     file_size        BIGINT        NOT NULL,
-    status           VARCHAR(10)   NOT NULL DEFAULT 'UPLOADED',
+    status           VARCHAR(12)   NOT NULL DEFAULT 'UPLOADED',
     upload_time      DATETIME      NOT NULL,
     PRIMARY KEY (upload_timestamp),
-    CONSTRAINT chk_files_status CHECK (status IN ('UPLOADED', 'DELETED')),   -- DELETED = removed from disk, row kept for Upload history
+    CONSTRAINT chk_files_status CHECK (status IN ('UPLOADED', 'DELETED', 'OVERWRITTEN')),   -- DELETED / OVERWRITTEN = gone from disk, row kept for Upload history
     CONSTRAINT fk_files_user FOREIGN KEY (uploaded_by) REFERENCES users (username)
         ON UPDATE CASCADE ON DELETE CASCADE,
     INDEX idx_files_user (uploaded_by, status, upload_timestamp),
