@@ -34,17 +34,18 @@ CREATE TABLE IF NOT EXISTS user_protocols (
 
 CREATE TABLE IF NOT EXISTS files (
     upload_timestamp DATETIME(6)   NOT NULL,                  -- unique linking key
-    filename         VARCHAR(700)  NOT NULL,                  -- full path of the file on the server
+    filename         VARCHAR(700)  NOT NULL,                  -- full path of the file on the server; an uploaded folder's row ends in '/'
     ip_address       VARCHAR(45)   NULL,
     uploaded_by      VARCHAR(30)   NOT NULL,                  -- username
     file_size        BIGINT        NOT NULL,
     status           VARCHAR(10)   NOT NULL DEFAULT 'UPLOADED',
     upload_time      DATETIME      NOT NULL,
     PRIMARY KEY (upload_timestamp),
-    CONSTRAINT chk_files_status CHECK (status IN ('UPLOADED')),
+    CONSTRAINT chk_files_status CHECK (status IN ('UPLOADED', 'DELETED')),   -- DELETED = removed from disk, row kept for Upload history
     CONSTRAINT fk_files_user FOREIGN KEY (uploaded_by) REFERENCES users (username)
         ON UPDATE CASCADE ON DELETE CASCADE,
-    INDEX idx_files_user (uploaded_by, upload_timestamp)
+    INDEX idx_files_user (uploaded_by, status, upload_timestamp),
+    INDEX idx_files_upload_time (upload_time)
 );
 
 

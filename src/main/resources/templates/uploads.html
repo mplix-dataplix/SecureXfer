@@ -1,16 +1,15 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="en"
-      th:with="refreshSeconds=(${!#lists.isEmpty(sent.?[queued])} ? 3 : null)">
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
 <head th:replace="~{fragments/layout :: head('Upload history')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('uploads')}"></th:block>
 <main class="content">
     <div class="container">
         <section class="panel">
-            <header th:replace="~{fragments/sharelist :: head('Upload history', 'Everything you have shared with other people.', |${navBase}/uploads|)}"></header>
-            <form th:replace="~{fragments/sharelist :: filters(|${navBase}/uploads|, 'Shared with', 'Recipient name', false)}"></form>
-            <div th:replace="~{fragments/sharelist :: historyTable(${sent}, 'Shared with', 'No shares match your filters.', |${navBase}/uploads|)}"></div>
-            <nav th:replace="~{fragments/sharelist :: pager(|${navBase}/uploads|)}"></nav>
+            <header th:replace="~{fragments/filehistory :: head(${allUsers} ? 'Upload history (all users)' : 'Upload history', ${allUsers} ? 'Every file uploaded by every user, including deleted ones.' : 'Everything you have uploaded, including files you deleted.', |${navBase}/uploads|)}"></header>
+            <form th:replace="~{fragments/filehistory :: filters(|${navBase}/uploads|)}"></form>
+            <div th:replace="~{fragments/filehistory :: historyTable(${rows}, |${navBase}/uploads|)}"></div>
+            <nav th:replace="~{fragments/filehistory :: pager(|${navBase}/uploads|)}"></nav>
         </section>
     </div>
 </main>

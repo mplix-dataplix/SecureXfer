@@ -86,8 +86,17 @@ public class FileService {
     /** A folder and the files under it. folderPath is the folder's full path on the server, with "/". */
     public record FolderZip(String zipName, String folderPath, List<FileUpload> files) { }
 
-    /** directory is relative to the account folder. */
-    private record Pending(MultipartFile file, String fileName, String directory) { }
+    /**
+     * directory is relative to the account folder. folderKey is the uploaded top folder this file belongs to
+     * (also relative, "in/Photos"), or null for a single file.
+     */
+    private record Pending(MultipartFile file, String fileName, String directory, String folderKey) { }
+
+    /** The row of an uploaded folder in the files table: its timestamp, its path (ending in "/"), and whether we just made it. */
+    private record FolderRef(LocalDateTime stamp, String path, boolean created) { }
+
+    /** Two files of one folder upload arriving together must not make two rows for the folder. */
+    private final Object folderLock = new Object();
 
     /** A saved file and its path below the account folder ("in/Photos/&lt;stored name&gt;"). */
     private record Entry(FileUpload file, String rel) { }
@@ -272,7 +281,7 @@ public class FileService {
 
     /**
      * Deletes every file smaller than its owner's minimum size (users.min_size, 1 KB by default):
-     * the database row, the file on disk, and any share of that file (ON DELETE CASCADE).
+     * the file on disk, and its row is kept and marked DELETED (like any other delete).
      */
     private void removeFilesBelowMinSize() {
         int removed = 0;
@@ -281,13 +290,13 @@ public class FileService {
             Path root = user == null ? null : rootOrNull(user.getUsername());
             if (root == null) continue;
             for (FileUpload file : fileDAO.findSmallerThan(user.getUsername(), user.getMinSize())) {
-                if (deleteRecord(file)) {
-                    removeFromDisk(file, root);
+                if (deleteStored(file, root)) {
                     log.info("Deleted {} ({} bytes) of {}: below the minimum size of {} bytes",
                             fileNameOf(file.getFilename()), file.getFileSize(), user.getUsername(), user.getMinSize());
                     removed++;
                 }
             }
+            retireEmptyFolders(user.getUsername());
         }
         log.info("Clean-up finished: {} file(s) below the minimum size deleted", removed);
     }
@@ -307,6 +316,7 @@ public class FileService {
         Path recipientRoot = userRoot(recipient);
         Path outDir = recipientRoot.resolve(outDirName);
         List<Path> made = new ArrayList<>();
+        FolderRef folderRow = null;
         try {
             if (!folder) {
                 FileUpload source = fileDAO.findByUploadedByAndTimestamp(sender, stamp);
@@ -315,12 +325,17 @@ public class FileService {
             } else {
                 FolderZip zip = folderOf(sender, sourcePath);
                 String prefix = zip.folderPath() + "/";
+                // the copied folder is one row in the recipient's history, like an uploaded folder
+                folderRow = openFolder(recipientRoot, recipient, null, join(outDirName, zip.zipName()));
+                long total = 0;
                 for (FileUpload source : zip.files()) {
                     String rest = source.getFilename().substring(prefix.length());
                     int slash = rest.lastIndexOf('/');
                     String directory = slash < 0 ? zip.zipName() : zip.zipName() + "/" + rest.substring(0, slash);
                     copyOne(source, outDir, recipient, directory, made);
+                    total += source.getFileSize();
                 }
+                fileDAO.addToSize(recipient, folderRow.stamp(), total);
             }
         } catch (IOException | RuntimeException e) {
             for (Path copy : made) {
@@ -332,6 +347,7 @@ public class FileService {
                 }
                 fileDAO.deleteByUploadedByAndFilename(recipient, slashed(copy));
             }
+            dropEmptyNewFolder(recipient, folderRow);
             throw e;
         }
     }
@@ -354,7 +370,7 @@ public class FileService {
         Files.copy(from, destination);
         made.add(destination);
 
-        if (fileDAO.save(newRow(stamp, destination, null, recipient, source.getFileSize())) != 1) {
+        if (fileDAO.save(newRow(stamp, slashed(destination), null, recipient, source.getFileSize())) != 1) {
             throw new IOException("File information could not be saved");
         }
     }
@@ -371,7 +387,7 @@ public class FileService {
                 if (isUnnamed(file)) continue;
                 String name = file.getOriginalFilename().replace('\\', '/');
                 name = name.substring(name.lastIndexOf('/') + 1);
-                pending.add(new Pending(file, checkName(name), directory));
+                pending.add(new Pending(file, checkName(name), directory, null));
             }
         }
         return storeAll(pending, userId, ip);
@@ -391,7 +407,7 @@ public class FileService {
                 if (directory.length() > MAX_DIRECTORY_LENGTH) {
                     throw new IllegalArgumentException("Folder path is too long.");
                 }
-                pending.add(new Pending(file, checkName(path.substring(slash + 1)), directory));
+                pending.add(new Pending(file, checkName(path.substring(slash + 1)), directory, topFolderKey(parent, path)));
             }
         }
         if (parent.isEmpty()) {
@@ -414,7 +430,7 @@ public class FileService {
         if (parent.isEmpty()) rejectReservedName(directory);
         String name = checkName(path.substring(slash + 1));
         enforceLimits(userDAO.findById(userId), name, file.getSize());
-        store(new Pending(file, name, directory), userRootFor(userId), usernameFor(userId), ip);
+        store(new Pending(file, name, directory, topFolderKey(parent, path)), userRootFor(userId), usernameFor(userId), ip);
     }
 
     /**
@@ -467,26 +483,94 @@ public class FileService {
         LocalDateTime stamp = Stamp.next();
         Path destination = directory.resolve(Stamp.prefix(stamp) + p.fileName()).normalize();
         if (!destination.startsWith(root)) throw new IOException("Invalid file destination");
-        if (slashed(destination).length() > MAX_PATH_LENGTH) throw new IllegalArgumentException("The path is too long.");
+        String filename = slashed(destination);
+        if (filename.length() > MAX_PATH_LENGTH) throw new IllegalArgumentException("The path is too long.");
 
-        Files.createDirectories(directory);
-        try (InputStream in = p.file().getInputStream()) {
-            Files.copy(in, destination);
-        }
+        // A file of an uploaded folder: the folder gets its own row (made by the first file), so Upload history
+        // can show the folder as one entry.
+        FolderRef folder = p.folderKey() == null ? null : openFolder(root, username, abbreviate(ip, 45), p.folderKey());
         try {
-            if (fileDAO.save(newRow(stamp, destination, abbreviate(ip, 45), username, p.file().getSize())) != 1) {
+            Files.createDirectories(directory);
+            try (InputStream in = p.file().getInputStream()) {
+                Files.copy(in, destination);
+            }
+            if (fileDAO.save(newRow(stamp, filename, abbreviate(ip, 45), username, p.file().getSize())) != 1) {
                 throw new IOException("File information could not be saved");
             }
+            if (folder != null) fileDAO.addToSize(username, folder.stamp(), p.file().getSize());
         } catch (RuntimeException | IOException e) {
-            Files.deleteIfExists(destination);   // never leave an orphan file on disk
+            Files.deleteIfExists(destination);                       // never leave an orphan file on disk
+            try {
+                fileDAO.deleteByUploadedByAndFilename(username, filename);   // nor a row without its file
+                dropEmptyNewFolder(username, folder);
+            } catch (RuntimeException ignored) {
+                log.warn("Could not undo the database rows of {}", filename);
+            }
             throw e;
         }
     }
 
-    private static FileUpload newRow(LocalDateTime stamp, Path destination, String ip, String username, long size) {
+    /**
+     * The first folder of a chosen folder's path ("Photos" in "Photos/2024/a.jpg") below where it was dropped
+     * ("in" gives "in/Photos"). Null for a single file.
+     */
+    private static String topFolderKey(String parent, String path) {
+        int slash = path.indexOf('/');
+        return slash < 0 ? null : join(parent, path.substring(0, slash));
+    }
+
+    /**
+     * The files-table row of an uploaded folder (filename = the folder's full path + "/"). If the folder already has
+     * a live row (a second upload into the same folder, or the files of one upload arriving one by one) that row is
+     * used; otherwise a new one is made.
+     */
+    private FolderRef openFolder(Path root, String username, String ip, String folderKey) {
+        Path folder = root.resolve(folderKey).normalize();
+        if (!folder.startsWith(root) || folder.equals(root)) throw new IllegalArgumentException("Invalid folder.");
+        String path = slashed(folder) + "/";
+        if (path.length() > MAX_PATH_LENGTH) throw new IllegalArgumentException("The path is too long.");
+        synchronized (folderLock) {
+            FileUpload existing = fileDAO.findLiveFolder(username, path);
+            if (existing != null) return new FolderRef(existing.getUploadTimestamp(), path, false);
+            LocalDateTime stamp = Stamp.next();
+            if (fileDAO.save(newRow(stamp, path, ip, username, 0)) != 1) {
+                throw new IllegalStateException("Folder information could not be saved");
+            }
+            return new FolderRef(stamp, path, true);
+        }
+    }
+
+    /** Undo: a folder row made for an upload that then failed, before any file of it was kept. */
+    private void dropEmptyNewFolder(String username, FolderRef folder) {
+        if (folder == null || !folder.created()) return;
+        try {
+            synchronized (folderLock) {
+                if (fileDAO.countLiveFilesUnder(username, folder.path()) == 0) {
+                    fileDAO.removeRow(username, folder.stamp());
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not undo the folder row {}", folder.path(), e);
+        }
+    }
+
+    /** A folder row is DELETED once none of its files is left (they were deleted one by one, or with the folder). */
+    private void retireEmptyFolders(String username) {
+        try {
+            for (FileUpload folder : fileDAO.findLiveFolders(username)) {
+                if (fileDAO.countLiveFilesUnder(username, folder.getFilename()) == 0) {
+                    fileDAO.markDeleted(username, folder.getUploadTimestamp());
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("Could not update the folder rows of {}", username, e);
+        }
+    }
+
+    private static FileUpload newRow(LocalDateTime stamp, String filename, String ip, String username, long size) {
         FileUpload row = new FileUpload();
         row.setUploadTimestamp(stamp);
-        row.setFilename(slashed(destination));
+        row.setFilename(filename);
         row.setIpAddress(ip);
         row.setUploadedBy(username);
         row.setFileSize(size);
@@ -566,8 +650,8 @@ public class FileService {
         Path root = user == null ? null : rootOrNull(user.getUsername());
         if (stamp == null || root == null) return null;
         FileUpload file = fileDAO.findByUploadedByAndTimestamp(user.getUsername(), stamp);
-        if (file == null || !deleteRecord(file)) return null;
-        removeFromDisk(file, root);
+        if (file == null || !deleteStored(file, root)) return null;
+        retireEmptyFolders(user.getUsername());
         String rel = relOf(file, root);
         return rel == null ? "" : parentOf(rel);
     }
@@ -582,31 +666,37 @@ public class FileService {
         if (root == null) throw new IllegalArgumentException("Folder not found.");
         int removed = 0;
         for (Entry e : entriesOf(user.getUsername(), root)) {
-            if (restUnder(e.rel(), k) != null && deleteRecord(e.file())) {
-                removeFromDisk(e.file(), root);
+            if (restUnder(e.rel(), k) != null && deleteStored(e.file(), root)) {
                 removed++;
             }
         }
+        retireEmptyFolders(user.getUsername());
         return removed;
     }
 
     /**
-     * Deletes a file's row. Shares of that file go with it (ON DELETE CASCADE), but a share of a folder that
-     * merely pointed at this file is first moved to another file in that folder.
+     * Deletes a file: first the physical file, then its row is marked DELETED. The row keeps its filename,
+     * uploader, IP address, size and upload timestamp, so Upload history can still list it. If the file
+     * cannot be removed from disk the row stays UPLOADED and false is returned.
+     * A share of a folder that merely pointed at this file is first moved to another file in that folder.
      */
-    private boolean deleteRecord(FileUpload file) {
+    private boolean deleteStored(FileUpload file, Path root) {
+        if (!removeFromDisk(file, root)) return false;
         shareDAO.reanchorFolderShares(file.getUploadTimestamp());
-        return fileDAO.deleteByUploadedByAndTimestamp(file.getUploadedBy(), file.getUploadTimestamp()) == 1;
+        return fileDAO.markDeleted(file.getUploadedBy(), file.getUploadTimestamp()) == 1;
     }
 
-    private void removeFromDisk(FileUpload file, Path root) {
+    /** True when the file is gone from disk (removed now, or already missing); false if removing it failed. */
+    private boolean removeFromDisk(FileUpload file, Path root) {
         try {
             Path path = Paths.get(file.getFilename()).toAbsolutePath().normalize();
-            if (!path.startsWith(root)) return;
+            if (!path.startsWith(root)) return true;      // not ours to touch: nothing to remove
             Files.deleteIfExists(path);
             removeEmptyParents(path.getParent(), root);
+            return true;
         } catch (IOException | InvalidPathException e) {
             log.warn("Could not remove file from disk: {}", file.getFilename(), e);
+            return false;
         }
     }
 

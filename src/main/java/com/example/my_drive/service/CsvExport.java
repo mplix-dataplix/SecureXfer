@@ -1,5 +1,6 @@
 package com.example.my_drive.service;
 
+import com.example.my_drive.model.FileHistoryItem;
 import com.example.my_drive.model.ShareItem;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -18,7 +19,28 @@ public final class CsvExport {
     private CsvExport() { }
 
     public static ResponseEntity<byte[]> download(String baseName, List<ShareItem> items, Mode mode) {
-        byte[] body = build(items, mode).getBytes(StandardCharsets.UTF_8);
+        return respond(baseName, build(items, mode));
+    }
+
+    /** Upload history. withUser adds the "Uploaded by" column (admin, all users). */
+    public static ResponseEntity<byte[]> downloadFiles(String baseName, List<FileHistoryItem> items, boolean withUser) {
+        StringBuilder sb = new StringBuilder("\uFEFF");
+        if (withUser) row(sb, "SL No", "Name", "Type", "Size", "Uploaded by", "IP address", "Uploaded on", "Status");
+        else          row(sb, "SL No", "Name", "Type", "Size", "IP address", "Uploaded on", "Status");
+        int n = 1;
+        for (FileHistoryItem f : items) {
+            String sl = String.valueOf(n++);
+            String type = f.isFolder() ? "Folder" : "File";
+            if (withUser) row(sb, sl, f.getFileName(), type, f.getSizeText(), f.getUploadedBy(),
+                    f.getIpAddress(), f.getUploadedText(), f.getStatusText());
+            else          row(sb, sl, f.getFileName(), type, f.getSizeText(),
+                    f.getIpAddress(), f.getUploadedText(), f.getStatusText());
+        }
+        return respond(baseName, sb.toString());
+    }
+
+    private static ResponseEntity<byte[]> respond(String baseName, String csv) {
+        byte[] body = csv.getBytes(StandardCharsets.UTF_8);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(baseName + "-" + LocalDate.now() + ".csv").build().toString())

@@ -1046,3 +1046,6 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
     .stat-tile, .stat-go { transition: none; }
     .stat-tile:hover, .stat-tile:hover .stat-go { transform: none; }
 }
+
+.pill.muted { background: #eef0f3; color: #6b7280; }
+.list-table tr.is-deleted .fc-name { color: #6b7280; text-decoration: line-through; }

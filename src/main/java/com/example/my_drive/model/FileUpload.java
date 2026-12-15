@@ -2,7 +2,10 @@ package com.example.my_drive.model;
 
 import java.time.LocalDateTime;
 
-/** One row of the files table. */
+/**
+ * One row of the files table: a file, or an uploaded folder. A folder row has the same columns; its filename is
+ * the folder's full path ending in "/", and its size is the total of the files uploaded into it.
+ */
 public class FileUpload {
 
     private LocalDateTime uploadTimestamp;   // unique linking key, DATETIME(6)
@@ -10,8 +13,10 @@ public class FileUpload {
     private String ipAddress;
     private String uploadedBy;               // username
     private long fileSize;
-    private String status;                   // UPLOADED
+    private String status;                   // UPLOADED or DELETED
     private LocalDateTime uploadTime;
+
+    public boolean isFolderRow() { return filename != null && filename.endsWith("/"); }
 
     public LocalDateTime getUploadTimestamp() { return uploadTimestamp; }
     public void setUploadTimestamp(LocalDateTime uploadTimestamp) { this.uploadTimestamp = uploadTimestamp; }

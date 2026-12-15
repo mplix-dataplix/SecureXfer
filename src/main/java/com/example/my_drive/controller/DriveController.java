@@ -104,7 +104,7 @@ public class DriveController {
                         RedirectAttributes redirect) {
         String error = shareService.share(userId(authentication), file, folder, recipientId);
         if (error == null) {
-            redirect.addFlashAttribute("notice", "Queued for sharing. You can follow it under Upload history.");
+            redirect.addFlashAttribute("notice", "Queued for sharing.");
             return backTo(request, redirect, path);
         }
         redirect.addFlashAttribute("error", error);

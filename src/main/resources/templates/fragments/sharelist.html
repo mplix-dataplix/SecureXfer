@@ -66,7 +66,7 @@
     <div class="filter-field filter-sortsel">
         <label for="f-sort">Sort by</label>
         <select id="f-sort" class="form-control" name="sort" data-autosubmit>
-            <option value="date"   th:selected="${sort == 'date'}">Shared on</option>
+            <option value="date"   th:selected="${sort == 'date'}">Uploaded on</option>
             <option value="name"   th:selected="${sort == 'name'}">Name</option>
             <option value="size"   th:selected="${sort == 'size'}">Size</option>
             <th:block th:if="${report}">
@@ -124,7 +124,7 @@
                 <th th:replace="~{fragments/sharelist :: sortTh('Name', 'name', ${action})}"></th>
                 <th th:replace="~{fragments/sharelist :: sortTh('Size', 'size', ${action})}"></th>
                 <th th:replace="~{fragments/sharelist :: sortTh(${personLabel}, 'person', ${action})}"></th>
-                <th th:replace="~{fragments/sharelist :: sortTh('Shared on', 'date', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Uploaded on', 'date', ${action})}"></th>
                 <th th:replace="~{fragments/sharelist :: sortTh('Status', 'status', ${action})}"></th>
             </tr>
         </thead>
@@ -135,7 +135,7 @@
                 <td class="lt-name"><div th:replace="~{fragments/sharelist :: fileCell(${share})}"></div></td>
                 <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
                 <td th:attr="data-label=${personLabel}"><span th:replace="~{fragments/sharelist :: who(${share.username})}"></span></td>
-                <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+                <td class="meta" data-label="Uploaded on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
                 <td data-label="Status"><span th:replace="~{fragments/sharelist :: status(${share})}"></span></td>
             </tr>
             <tr th:if="${#lists.isEmpty(rows)}">
@@ -156,7 +156,7 @@
                 <th th:replace="~{fragments/sharelist :: sortTh('Size', 'size', ${action})}"></th>
                 <th th:replace="~{fragments/sharelist :: sortTh('Shared by', 'owner', ${action})}"></th>
                 <th th:replace="~{fragments/sharelist :: sortTh('Shared with', 'recipient', ${action})}"></th>
-                <th th:replace="~{fragments/sharelist :: sortTh('Shared on', 'date', ${action})}"></th>
+                <th th:replace="~{fragments/sharelist :: sortTh('Uploaded on', 'date', ${action})}"></th>
                 <th th:replace="~{fragments/sharelist :: sortTh('Status', 'status', ${action})}"></th>
             </tr>
         </thead>
@@ -168,7 +168,7 @@
                 <td class="meta" data-label="Size" th:text="${share.sizeText}">1.2 MB</td>
                 <td data-label="Shared by"><span th:replace="~{fragments/sharelist :: who(${share.ownerName})}"></span></td>
                 <td data-label="Shared with"><span th:replace="~{fragments/sharelist :: who(${share.recipientName})}"></span></td>
-                <td class="meta" data-label="Shared on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
+                <td class="meta" data-label="Uploaded on" th:text="${share.sharedText}">04 Dec 2026, 11:37</td>
                 <td data-label="Status"><span th:replace="~{fragments/sharelist :: status(${share})}"></span></td>
             </tr>
             <tr th:if="${#lists.isEmpty(rows)}">
