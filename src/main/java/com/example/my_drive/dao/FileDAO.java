@@ -164,7 +164,10 @@ public class FileDAO {
 
     /* ------------------------------------------------------------ upload history */
 
-    /** One page of history rows (UPLOADED and DELETED, files and folders), filtered and sorted as the filter says. */
+    /**
+     * One page of history rows (UPLOADED and DELETED, files and folders), filtered and sorted as the filter says.
+     * Only real uploads: shared copies in a recipient's out folder (no IP address) are not listed.
+     */
     public List<FileUpload> searchHistory(HistoryFilter f, int limit, int offset) {
         List<Object> args = new ArrayList<>();
         String sql = "select " + COLUMNS + " from files f" + where(f, args) + orderBy(f) + " limit ? offset ?";
@@ -182,6 +185,9 @@ public class FileDAO {
 
     private static String where(HistoryFilter f, List<Object> args) {
         StringBuilder sql = new StringBuilder(" where 1 = 1");
+        // Upload history = what people uploaded from their own devices. Those rows always carry the client's IP.
+        // Copies made by sharing (FileService.copyToOut) are saved without one, so they are left out here.
+        sql.append(" and f.ip_address is not null and f.ip_address <> ''");
         // A folder row is always listed. A file is hidden when it lies inside an uploaded folder:
         // while that folder is live every file in it belongs to it, and once it is deleted so do its deleted files.
         sql.append(" and (f.filename like '%/' or not exists (select 1 from files d")

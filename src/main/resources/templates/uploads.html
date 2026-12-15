@@ -6,7 +6,7 @@
 <main class="content">
     <div class="container">
         <section class="panel">
-            <header th:replace="~{fragments/filehistory :: head('Upload history (all users)', 'Every file uploaded by every user, including deleted ones.', '/admin/uploads')}"></header>
+            <header th:replace="~{fragments/filehistory :: head('Upload history', 'Every file uploaded by every user, including deleted ones.', '/admin/uploads')}"></header>
             <form th:replace="~{fragments/filehistory :: filters('/admin/uploads')}"></form>
             <div th:replace="~{fragments/filehistory :: historyTable(${rows}, '/admin/uploads')}"></div>
             <nav th:replace="~{fragments/filehistory :: pager('/admin/uploads')}"></nav>

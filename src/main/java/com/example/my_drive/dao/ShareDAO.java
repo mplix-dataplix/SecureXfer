@@ -14,17 +14,17 @@ import java.util.regex.Pattern;
 
 /**
  * The shares table: filename, sender, recipient, status and upload_timestamp (the link to files).
- * A share has no id column. It is identified by (recipient, filename); links and checkboxes carry the
+ * A share has no id column. It is identified by (recipient, filename); checkboxes carry the
  * ShareKey text below instead.
  */
 @Repository
 public class ShareDAO {
 
-    /** Filters of the history pages. "person" is matched against the other party's username. */
+    /** Filters of the admin share report. "person" is matched against the sender or the recipient. */
     public record HistoryFilter(LocalDateTime from, LocalDateTime toExclusive, String person,
                                 List<ShareKey> ids, String sort, String dir) { }
 
-    /** A share's id in links: 20-digit timestamp + 32-character md5 of its filename + recipient username. */
+    /** A share's id in the report: 20-digit timestamp + 32-character md5 of its filename + recipient username. */
     public record ShareKey(LocalDateTime stamp, String nameHash, String recipient) {
 
         private static final Pattern HASH = Pattern.compile("[0-9a-f]{32}");
@@ -60,125 +60,24 @@ public class ShareDAO {
             + "substring_index(s.filename, '/', -1)))";
     private static final String SIZE_SQL = "case when s.filename = f.filename then f.file_size else 0 end";
 
+    private static final RowMapper<ShareItem> MAPPER = (rs, rowNum) -> {
+        ShareItem s = new ShareItem();
+        LocalDateTime stamp = rs.getTimestamp("upload_timestamp").toLocalDateTime();
+        s.setSharedAt(stamp);
+        s.setSourcePath(rs.getString("filename"));
+        s.setOwnerName(rs.getString("sender"));
+        s.setRecipientName(rs.getString("recipient"));
+        s.setStatus(rs.getString("status"));
+        s.setFolder(rs.getBoolean("is_folder"));
+        s.setFileSize(rs.getLong("file_size"));
+        s.setShareId(ShareKey.token(stamp, rs.getString("name_hash"), s.getRecipientName()));
+        return s;
+    };
+
     private final JdbcTemplate jdbcTemplate;
 
     public ShareDAO(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
-    }
-
-    /** "other" = the column holding the person to show as username ("sender" / "recipient"), or null. */
-    private static RowMapper<ShareItem> mapper(String other) {
-        return (rs, rowNum) -> {
-            ShareItem s = new ShareItem();
-            LocalDateTime stamp = rs.getTimestamp("upload_timestamp").toLocalDateTime();
-            s.setSharedAt(stamp);
-            s.setSourcePath(rs.getString("filename"));
-            s.setOwnerName(rs.getString("sender"));
-            s.setRecipientName(rs.getString("recipient"));
-            s.setStatus(rs.getString("status"));
-            s.setFolder(rs.getBoolean("is_folder"));
-            s.setFileSize(rs.getLong("file_size"));
-            s.setShareId(ShareKey.token(stamp, rs.getString("name_hash"), s.getRecipientName()));
-            if ("sender".equals(other)) s.setUsername(s.getOwnerName());
-            if ("recipient".equals(other)) s.setUsername(s.getRecipientName());
-            return s;
-        };
-    }
-
-    /* ------------------------------------------------ history pages */
-
-    public int countReceived(String username, HistoryFilter f) {
-        return count("recipient", username, f);
-    }
-
-    public int countSent(String username, HistoryFilter f) {
-        return count("sender", username, f);
-    }
-
-    public List<ShareItem> findReceivedPage(String username, HistoryFilter f, int limit, int offset) {
-        return findPage("recipient", username, f, limit, offset);
-    }
-
-    public List<ShareItem> findSentPage(String username, HistoryFilter f, int limit, int offset) {
-        return findPage("sender", username, f, limit, offset);
-    }
-
-    /** me = "recipient" (things sent to this person) or "sender" (things this person sent). */
-    private int count(String me, String username, HistoryFilter f) {
-        List<Object> args = new ArrayList<>();
-        Integer n = jdbcTemplate.queryForObject(
-                "select count(*)" + FROM + where(me, username, f, args), Integer.class, args.toArray());
-        return n == null ? 0 : n;
-    }
-
-    private List<ShareItem> findPage(String me, String username, HistoryFilter f, int limit, int offset) {
-        String other = "sender".equals(me) ? "recipient" : "sender";
-        List<Object> args = new ArrayList<>();
-        String sql = SELECT + FROM + where(me, username, f, args) + orderBy(f, other, false) + " limit ? offset ?";
-        args.add(limit);
-        args.add(offset);
-        return jdbcTemplate.query(sql, mapper(other), args.toArray());
-    }
-
-    private static String where(String me, String username, HistoryFilter f, List<Object> args) {
-        String other = "sender".equals(me) ? "recipient" : "sender";
-        StringBuilder w = new StringBuilder(" where s." + me + " = ?");
-        args.add(username);
-        addDateRange(w, f, args);
-        addIds(w, f, args);
-        if (f.person() != null && !f.person().isBlank()) {
-            w.append(" and lower(s.").append(other).append(") like ? escape '!'");
-            args.add(likePattern(f.person()));
-        }
-        return w.toString();
-    }
-
-    private static void addDateRange(StringBuilder w, HistoryFilter f, List<Object> args) {
-        if (f.from() != null) {
-            w.append(" and s.upload_timestamp >= ?");
-            args.add(Timestamp.valueOf(f.from()));
-        }
-        if (f.toExclusive() != null) {
-            w.append(" and s.upload_timestamp < ?");
-            args.add(Timestamp.valueOf(f.toExclusive()));
-        }
-    }
-
-    private static void addIds(StringBuilder w, HistoryFilter f, List<Object> args) {
-        if (f.ids() == null || f.ids().isEmpty()) return;
-        w.append(" and (");
-        for (int i = 0; i < f.ids().size(); i++) {
-            ShareKey k = f.ids().get(i);
-            if (i > 0) w.append(" or ");
-            w.append("(s.upload_timestamp = ? and s.recipient = ? and md5(s.filename) = ?)");
-            args.add(Timestamp.valueOf(k.stamp()));
-            args.add(k.recipient());
-            args.add(k.nameHash());
-        }
-        w.append(")");
-    }
-
-    private static String orderBy(HistoryFilter f, String other, boolean report) {
-        String dir = "asc".equals(f.dir()) ? "asc" : "desc";
-        String col = switch (f.sort() == null ? "" : f.sort()) {
-            case "date"      -> "s.upload_timestamp";
-            case "name"      -> NAME_SQL;
-            case "size"      -> SIZE_SQL;                         // folders count as 0
-            case "status"    -> "s.status";                       // QUEUED < SHARED, same as the labels
-            case "person"    -> report ? null : "lower(s." + other + ")";
-            case "owner"     -> report ? "lower(s.sender)" : null;
-            case "recipient" -> report ? "lower(s.recipient)" : null;
-            default          -> null;
-        };
-        if (col == null) return " order by s.upload_timestamp desc, s.recipient desc, s.filename desc";
-        String tie = "s.upload_timestamp".equals(col) ? "" : ", s.upload_timestamp desc";
-        return " order by " + col + " " + dir + tie + ", s.recipient " + dir + ", s.filename " + dir;
-    }
-
-    /** "contains" pattern for LIKE ... ESCAPE '!', with the user's own % and _ made literal. */
-    private static String likePattern(String text) {
-        String escaped = text.trim().toLowerCase().replace("!", "!!").replace("%", "!%").replace("_", "!_");
-        return "%" + escaped + "%";
     }
 
     /* ------------------------------------------------ admin report: every share */
@@ -193,16 +92,34 @@ public class ShareDAO {
     /** Every share, whoever sent it. The person filter matches sender or recipient. */
     public List<ShareItem> findAllPage(HistoryFilter f, int limit, int offset) {
         List<Object> args = new ArrayList<>();
-        String sql = SELECT + FROM + reportWhere(f, args) + orderBy(f, null, true) + " limit ? offset ?";
+        String sql = SELECT + FROM + reportWhere(f, args) + orderBy(f) + " limit ? offset ?";
         args.add(limit);
         args.add(offset);
-        return jdbcTemplate.query(sql, mapper(null), args.toArray());
+        return jdbcTemplate.query(sql, MAPPER, args.toArray());
     }
 
     private static String reportWhere(HistoryFilter f, List<Object> args) {
         StringBuilder w = new StringBuilder(" where 1 = 1");
-        addDateRange(w, f, args);
-        addIds(w, f, args);
+        if (f.from() != null) {
+            w.append(" and s.upload_timestamp >= ?");
+            args.add(Timestamp.valueOf(f.from()));
+        }
+        if (f.toExclusive() != null) {
+            w.append(" and s.upload_timestamp < ?");
+            args.add(Timestamp.valueOf(f.toExclusive()));
+        }
+        if (f.ids() != null && !f.ids().isEmpty()) {
+            w.append(" and (");
+            for (int i = 0; i < f.ids().size(); i++) {
+                ShareKey k = f.ids().get(i);
+                if (i > 0) w.append(" or ");
+                w.append("(s.upload_timestamp = ? and s.recipient = ? and md5(s.filename) = ?)");
+                args.add(Timestamp.valueOf(k.stamp()));
+                args.add(k.recipient());
+                args.add(k.nameHash());
+            }
+            w.append(")");
+        }
         if (f.person() != null && !f.person().isBlank()) {
             w.append(" and (lower(s.sender) like ? escape '!' or lower(s.recipient) like ? escape '!')");
             String pattern = likePattern(f.person());
@@ -210,6 +127,29 @@ public class ShareDAO {
             args.add(pattern);
         }
         return w.toString();
+    }
+
+    /** The sort key is a fixed list (never user text), so it is safe to put into the SQL. */
+    private static String orderBy(HistoryFilter f) {
+        String dir = "asc".equals(f.dir()) ? "asc" : "desc";
+        String col = switch (f.sort() == null ? "" : f.sort()) {
+            case "date"      -> "s.upload_timestamp";
+            case "name"      -> NAME_SQL;
+            case "size"      -> SIZE_SQL;                         // folders count as 0
+            case "status"    -> "s.status";                       // QUEUED < SHARED, same as the labels
+            case "owner"     -> "lower(s.sender)";
+            case "recipient" -> "lower(s.recipient)";
+            default          -> null;
+        };
+        if (col == null) return " order by s.upload_timestamp desc, s.recipient desc, s.filename desc";
+        String tie = "s.upload_timestamp".equals(col) ? "" : ", s.upload_timestamp desc";
+        return " order by " + col + " " + dir + tie + ", s.recipient " + dir + ", s.filename " + dir;
+    }
+
+    /** "contains" pattern for LIKE ... ESCAPE '!', with the user's own % and _ made literal. */
+    private static String likePattern(String text) {
+        String escaped = text.trim().toLowerCase().replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     /* ------------------------------------------------ creating and finishing shares */
@@ -247,35 +187,6 @@ public class ShareDAO {
                         rs.getBoolean("is_folder")),
                 recipient, filename);
         return found.isEmpty() ? null : found.get(0);
-    }
-
-    /* ------------------------------------------------ lists and access */
-
-    /** Things others sent to this person (finished shares only); "username" is the sender. */
-    public List<ShareItem> findReceived(String username) {
-        return jdbcTemplate.query(SELECT + FROM + " where s.recipient = ? and s.status = 'SHARED' "
-                + "order by s.upload_timestamp desc, s.filename desc", mapper("sender"), username);
-    }
-
-    /** Things this person sent; "username" is the recipient. */
-    public List<ShareItem> findSent(String username) {
-        return jdbcTemplate.query(SELECT + FROM + " where s.sender = ? "
-                + "order by s.upload_timestamp desc, s.filename desc", mapper("recipient"), username);
-    }
-
-    /** A share, but only if the person is its sender or its recipient (who needs it finished). */
-    public ShareItem findAccessible(ShareKey key, String username) {
-        List<ShareItem> found = jdbcTemplate.query(
-                SELECT + FROM + " where s.upload_timestamp = ? and s.recipient = ? and md5(s.filename) = ? "
-                        + "and (s.sender = ? or (s.recipient = ? and s.status = 'SHARED'))",
-                mapper(null), Timestamp.valueOf(key.stamp()), key.recipient(), key.nameHash(), username, username);
-        return found.isEmpty() ? null : found.get(0);
-    }
-
-    public int deleteByKeyAndSender(ShareKey key, String sender) {
-        return jdbcTemplate.update("delete from shares where upload_timestamp = ? and recipient = ? "
-                        + "and md5(filename) = ? and sender = ?",
-                Timestamp.valueOf(key.stamp()), key.recipient(), key.nameHash(), sender);
     }
 
     public long countByStatus(String sender, String status) {

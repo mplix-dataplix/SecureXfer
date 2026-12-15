@@ -588,11 +588,6 @@ public class FileService {
         return downloadOf(file);
     }
 
-    /** A file of someone else that was shared with you (ShareService has checked the access). */
-    public Download downloadSharedFile(FileUpload file) throws IOException {
-        return downloadOf(file);
-    }
-
     private Download downloadOf(FileUpload file) throws IOException {
         Path path = locate(file);
         if (path == null) throw new IOException("File is missing on disk");
