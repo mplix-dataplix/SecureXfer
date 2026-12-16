@@ -200,8 +200,8 @@ public class ShareService {
 
     private static List<ShareItem> format(List<ShareItem> items) {
         for (ShareItem s : items) {
-            s.setFileName(s.isFolder() ? FileService.folderNameOf(s.getSourcePath()) : FileService.fileNameOf(s.getSourcePath()));
-            s.setSizeText(s.isFolder() ? "Folder" : FileService.humanSize(s.getFileSize()));
+            s.setFileName(FileService.fileNameOf(s.getSourcePath()));
+            s.setSizeText(FileService.humanSize(s.getFileSize()));
             s.setSharedText(FileService.whenText(s.getSharedAt()));
         }
         return items;

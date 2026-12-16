@@ -15,10 +15,6 @@ import java.util.List;
 
 /**
  * The files table. People are identified by username; files by their upload timestamp.
- *
- * An uploaded folder is one row of its own: the same columns, with filename = the folder's full path ending
- * in "/" and file_size = the total of the files uploaded into it. Every query for real files therefore says
- * "filename not like '%/'".
  */
 @Repository
 public class FileDAO {
@@ -65,19 +61,19 @@ public class FileDAO {
                 f.getFileSize(), f.getStatus(), Timestamp.valueOf(f.getUploadTime()));
     }
 
-    /** Every file one person still has (status UPLOADED), newest first. No deleted files, no folder rows. */
+    /** Every file one person still has (status UPLOADED), newest first. No deleted files. */
     public List<FileUpload> findByUploadedBy(String username) {
         return jdbcTemplate.query(
                 "select " + COLUMNS + " from files where uploaded_by = ? and status = 'UPLOADED' "
-                        + "and filename not like '%/' order by upload_timestamp desc",
+                        + "order by upload_timestamp desc",
                 MAPPER, username);
     }
 
-    /** A live file (status UPLOADED) or null: a DELETED file or a folder row is "not found" to everything that uses this. */
+    /** A live file (status UPLOADED) or null: a DELETED file is "not found" to everything that uses this. */
     public FileUpload findByUploadedByAndTimestamp(String username, LocalDateTime stamp) {
         List<FileUpload> files = jdbcTemplate.query(
                 "select " + COLUMNS + " from files where uploaded_by = ? and upload_timestamp = ? "
-                        + "and status = 'UPLOADED' and filename not like '%/'",
+                        + "and status = 'UPLOADED'",
                 MAPPER, username, Timestamp.valueOf(stamp));
         return files.isEmpty() ? null : files.get(0);
     }
@@ -86,11 +82,11 @@ public class FileDAO {
     public List<FileUpload> findSmallerThan(String username, long minSize) {
         return jdbcTemplate.query(
                 "select " + COLUMNS + " from files where uploaded_by = ? and file_size < ? and status = 'UPLOADED' "
-                        + "and filename not like '%/' order by upload_timestamp",
+                        + "order by upload_timestamp",
                 MAPPER, username, minSize);
     }
 
-    /** A user's delete: the row stays (name, uploader, IP, size, timestamp) with status DELETED. Files and folder rows. */
+    /** A user's delete: the row stays (name, uploader, IP, size, timestamp) with status DELETED. */
     public int markDeleted(String username, LocalDateTime stamp) {
         return jdbcTemplate.update(
                 "update files set status = 'DELETED' where uploaded_by = ? and upload_timestamp = ? and status = 'UPLOADED'",
@@ -100,12 +96,6 @@ public class FileDAO {
     /** Only for undoing a half-finished share copy or upload (the row was never a real upload). */
     public int deleteByUploadedByAndFilename(String username, String filename) {
         return jdbcTemplate.update("delete from files where uploaded_by = ? and filename = ?", username, filename);
-    }
-
-    /** Only for undoing a folder row whose first file failed to upload. */
-    public int removeRow(String username, LocalDateTime stamp) {
-        return jdbcTemplate.update("delete from files where uploaded_by = ? and upload_timestamp = ?",
-                username, Timestamp.valueOf(stamp));
     }
 
     /** After an account folder is renamed: swaps the start of every saved path (prefixes end with "/"). */
@@ -122,7 +112,7 @@ public class FileDAO {
         int dirLen = dirPrefix.codePointCount(0, dirPrefix.length());
         List<FileUpload> rows = jdbcTemplate.query(
                 "select " + COLUMNS + " from files where uploaded_by = ? and status = 'UPLOADED' "
-                        + "and filename not like '%/' and binary left(filename, ?) = binary ? "
+                        + "and binary left(filename, ?) = binary ? "
                         + "and locate('/', substring(filename, ?, ?)) = 0 "      // the timestamp part sits directly in this folder
                         + "and binary substring(filename, ?) = binary ? limit 1",
                 MAPPER, username, dirLen, dirPrefix,
@@ -138,58 +128,22 @@ public class FileDAO {
                 username, Timestamp.valueOf(stamp));
     }
 
-    /** How many files a person has (folder rows are not counted); with a status, only those with that status. */
+    /** How many files a person has; with a status, only those with that status. */
     public long count(String username, String status) {
         Long n = status == null
                 ? jdbcTemplate.queryForObject(
-                        "select count(*) from files where uploaded_by = ? and filename not like '%/'",
+                        "select count(*) from files where uploaded_by = ?",
                         Long.class, username)
                 : jdbcTemplate.queryForObject(
-                        "select count(*) from files where uploaded_by = ? and status = ? and filename not like '%/'",
+                        "select count(*) from files where uploaded_by = ? and status = ?",
                         Long.class, username, status);
         return n == null ? 0 : n;
-    }
-
-    /* ------------------------------------------------------------ folder rows */
-
-    /** The live (UPLOADED) row of this folder, by its full path ending in "/", or null. */
-    public FileUpload findLiveFolder(String username, String folderPath) {
-        List<FileUpload> rows = jdbcTemplate.query(
-                "select " + COLUMNS + " from files where uploaded_by = ? and status = 'UPLOADED' "
-                        + "and binary filename = binary ?",
-                MAPPER, username, folderPath);
-        return rows.isEmpty() ? null : rows.get(0);
-    }
-
-    /** Every live folder row of one person. */
-    public List<FileUpload> findLiveFolders(String username) {
-        return jdbcTemplate.query(
-                "select " + COLUMNS + " from files where uploaded_by = ? and status = 'UPLOADED' "
-                        + "and filename like '%/'",
-                MAPPER, username);
-    }
-
-    /** How many live files lie under a folder path (which ends in "/"). */
-    public long countLiveFilesUnder(String username, String folderPath) {
-        int len = folderPath.codePointCount(0, folderPath.length());
-        Long n = jdbcTemplate.queryForObject(
-                "select count(*) from files where uploaded_by = ? and status = 'UPLOADED' "
-                        + "and filename not like '%/' and binary left(filename, ?) = binary ?",
-                Long.class, username, len, folderPath);
-        return n == null ? 0 : n;
-    }
-
-    /** A file was uploaded into a folder: its size goes into the folder row's total. */
-    public int addToSize(String username, LocalDateTime stamp, long bytes) {
-        return jdbcTemplate.update(
-                "update files set file_size = file_size + ? where uploaded_by = ? and upload_timestamp = ?",
-                bytes, username, Timestamp.valueOf(stamp));
     }
 
     /* ------------------------------------------------------------ upload history */
 
     /**
-     * One page of history rows (UPLOADED and DELETED, files and folders), filtered and sorted as the filter says.
+     * One page of history rows (every file, including those inside folders), filtered and sorted as the filter says.
      * Only real uploads: shared copies in a recipient's out folder (no IP address) are not listed.
      */
     public List<FileUpload> searchHistory(HistoryFilter f, int limit, int offset) {
@@ -212,12 +166,6 @@ public class FileDAO {
         // Upload history = what people uploaded from their own devices. Those rows always carry the client's IP.
         // Copies made by sharing (FileService.copyToOut) are saved without one, so they are left out here.
         sql.append(" and f.ip_address is not null and f.ip_address <> ''");
-        // A folder row is always listed. A file is hidden when it lies inside an uploaded folder:
-        // while that folder is live every file in it belongs to it, and once it is deleted so do its deleted files.
-        sql.append(" and (f.filename like '%/' or not exists (select 1 from files d")
-           .append(" where d.uploaded_by = f.uploaded_by and d.filename like '%/'")
-           .append(" and (d.status = 'UPLOADED' or f.status <> 'UPLOADED')")
-           .append(" and binary left(f.filename, char_length(d.filename)) = binary d.filename))");
         if (f.username() != null) {
             sql.append(" and f.uploaded_by = ?");
             args.add(f.username());
@@ -254,9 +202,7 @@ public class FileDAO {
     private static String orderBy(HistoryFilter f) {
         String dir = f.asc() ? "asc" : "desc";
         String key = switch (f.sort()) {
-            case "name"   -> "lower(case when f.filename like '%/' "
-                             + "then substring_index(substring_index(f.filename, '/', -2), '/', 1) "
-                             + "else substring(substring_index(f.filename, '/', -1), " + f.nameOffset() + ") end)";
+            case "name"   -> "lower(substring(substring_index(f.filename, '/', -1), " + f.nameOffset() + "))";
             case "size"   -> "f.file_size";
             case "person" -> "f.uploaded_by";
             case "ip"     -> "f.ip_address";

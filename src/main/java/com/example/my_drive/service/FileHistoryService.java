@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
-/** Upload history: every file and uploaded folder of a person, UPLOADED or DELETED. Admins can look at all users. */
+/** Upload history: every file of a person, whatever its status. Admins can look at all users. */
 @Service
 public class FileHistoryService {
 
@@ -98,13 +98,9 @@ public class FileHistoryService {
     }
 
     private static FileHistoryItem toItem(FileUpload f) {
-        boolean folder = f.isFolderRow();
         FileHistoryItem item = new FileHistoryItem();
         item.setUploadId(Stamp.text(f.getUploadTimestamp()));
-        item.setFolder(folder);
-        item.setFileName(folder
-                ? FileService.folderNameOf(f.getFilename().substring(0, f.getFilename().length() - 1))
-                : FileService.fileNameOf(f.getFilename()));
+        item.setFileName(FileService.fileNameOf(f.getFilename()));
         item.setSizeText(FileService.humanSize(f.getFileSize()));
         item.setUploadedBy(f.getUploadedBy());
         item.setIpAddress(f.getIpAddress() == null || f.getIpAddress().isBlank() ? "-" : f.getIpAddress());

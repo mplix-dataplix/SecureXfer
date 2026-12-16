@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS user_protocols (
 
 CREATE TABLE IF NOT EXISTS files (
     upload_timestamp DATETIME(6)   NOT NULL,                  -- unique linking key
-    filename         VARCHAR(700)  NOT NULL,                  -- full path of the file on the server; an uploaded folder's row ends in '/'
+    filename         VARCHAR(700)  NOT NULL,                  -- full path of the file on the server
     ip_address       VARCHAR(45)   NULL,
     uploaded_by      VARCHAR(30)   NOT NULL,                  -- username
     file_size        BIGINT        NOT NULL,

@@ -49,16 +49,20 @@ public class ShareDAO {
     /** Everything the copy into the recipient's out folder needs. */
     public record CopyJob(String sender, String recipient, LocalDateTime stamp, String filename, boolean folder) { }
 
-    /** A share is a folder share when its filename is not the filename of the file it links to. */
-    private static final String SELECT = "select s.upload_timestamp, s.filename, s.sender, s.recipient, s.status, "
-            + "md5(s.filename) as name_hash, (s.filename <> f.filename) as is_folder, "
-            + "case when s.filename = f.filename then f.file_size else 0 end as file_size";
+    /**
+     * The report lists files. A file share gives its one file; a folder share gives every file now in the
+     * sender's folder (and always the file the share is linked to, so a share never drops out).
+     */
+    private static final String SELECT = "select s.upload_timestamp, g.filename, s.sender, s.recipient, s.status, "
+            + "md5(s.filename) as name_hash, g.file_size";
     private static final String FROM = " from shares s join files f on f.upload_timestamp = s.upload_timestamp";
+    private static final String REPORT_FROM = FROM
+            + " join files g on g.upload_timestamp = f.upload_timestamp"
+            + " or (s.filename <> f.filename and g.uploaded_by = s.sender and g.status = 'UPLOADED'"
+            + " and binary left(g.filename, char_length(s.filename) + 1) = binary concat(s.filename, '/'))";
 
-    private static final String NAME_SQL = "lower(if(s.filename = f.filename, "
-            + "substr(substring_index(s.filename, '/', -1), " + (Stamp.PREFIX_LENGTH + 1) + "), "
-            + "substring_index(s.filename, '/', -1)))";
-    private static final String SIZE_SQL = "case when s.filename = f.filename then f.file_size else 0 end";
+    private static final String NAME_SQL = "lower(substr(substring_index(g.filename, '/', -1), "
+            + (Stamp.PREFIX_LENGTH + 1) + "))";
 
     private static final RowMapper<ShareItem> MAPPER = (rs, rowNum) -> {
         ShareItem s = new ShareItem();
@@ -68,7 +72,6 @@ public class ShareDAO {
         s.setOwnerName(rs.getString("sender"));
         s.setRecipientName(rs.getString("recipient"));
         s.setStatus(rs.getString("status"));
-        s.setFolder(rs.getBoolean("is_folder"));
         s.setFileSize(rs.getLong("file_size"));
         s.setShareId(ShareKey.token(stamp, rs.getString("name_hash"), s.getRecipientName()));
         return s;
@@ -85,14 +88,14 @@ public class ShareDAO {
     public int countAll(HistoryFilter f) {
         List<Object> args = new ArrayList<>();
         Integer n = jdbcTemplate.queryForObject(
-                "select count(*)" + FROM + reportWhere(f, args), Integer.class, args.toArray());
+                "select count(*)" + REPORT_FROM + reportWhere(f, args), Integer.class, args.toArray());
         return n == null ? 0 : n;
     }
 
     /** Every share, whoever sent it. The person filter matches sender or recipient. */
     public List<ShareItem> findAllPage(HistoryFilter f, int limit, int offset) {
         List<Object> args = new ArrayList<>();
-        String sql = SELECT + FROM + reportWhere(f, args) + orderBy(f) + " limit ? offset ?";
+        String sql = SELECT + REPORT_FROM + reportWhere(f, args) + orderBy(f) + " limit ? offset ?";
         args.add(limit);
         args.add(offset);
         return jdbcTemplate.query(sql, MAPPER, args.toArray());
@@ -135,15 +138,15 @@ public class ShareDAO {
         String col = switch (f.sort() == null ? "" : f.sort()) {
             case "date"      -> "s.upload_timestamp";
             case "name"      -> NAME_SQL;
-            case "size"      -> SIZE_SQL;                         // folders count as 0
+            case "size"      -> "g.file_size";
             case "status"    -> "s.status";                       // QUEUED < SHARED, same as the labels
             case "owner"     -> "lower(s.sender)";
             case "recipient" -> "lower(s.recipient)";
             default          -> null;
         };
-        if (col == null) return " order by s.upload_timestamp desc, s.recipient desc, s.filename desc";
+        if (col == null) return " order by s.upload_timestamp desc, s.recipient desc, g.filename desc";
         String tie = "s.upload_timestamp".equals(col) ? "" : ", s.upload_timestamp desc";
-        return " order by " + col + " " + dir + tie + ", s.recipient " + dir + ", s.filename " + dir;
+        return " order by " + col + " " + dir + tie + ", s.recipient " + dir + ", g.filename " + dir;
     }
 
     /** "contains" pattern for LIKE ... ESCAPE '!', with the user's own % and _ made literal. */

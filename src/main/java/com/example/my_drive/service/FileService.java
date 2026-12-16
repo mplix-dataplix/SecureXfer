@@ -86,16 +86,9 @@ public class FileService {
     public record FolderZip(String zipName, String folderPath, List<FileUpload> files) { }
 
     /**
-     * directory is relative to the account folder. folderKey is the uploaded top folder this file belongs to
-     * (also relative, "in/Photos"), or null for a single file.
+     * directory is relative to the account folder.
      */
-    private record Pending(MultipartFile file, String fileName, String directory, String folderKey) { }
-
-    /** The row of an uploaded folder in the files table: its timestamp, its path (ending in "/"), and whether we just made it. */
-    private record FolderRef(LocalDateTime stamp, String path, boolean created) { }
-
-    /** Two files of one folder upload arriving together must not make two rows for the folder. */
-    private final Object folderLock = new Object();
+    private record Pending(MultipartFile file, String fileName, String directory) { }
 
     /** A saved file and its path below the account folder ("in/Photos/&lt;stored name&gt;"). */
     private record Entry(FileUpload file, String rel) { }
@@ -291,7 +284,6 @@ public class FileService {
                     removed++;
                 }
             }
-            retireEmptyFolders(user.getUsername());
         }
         log.info("Clean-up finished: {} file(s) below the minimum size deleted", removed);
     }
@@ -311,7 +303,6 @@ public class FileService {
         Path recipientRoot = userRoot(recipient);
         Path outDir = recipientRoot.resolve(outDirName);
         List<Path> made = new ArrayList<>();
-        FolderRef folderRow = null;
         try {
             if (!folder) {
                 FileUpload source = fileDAO.findByUploadedByAndTimestamp(sender, stamp);
@@ -320,17 +311,12 @@ public class FileService {
             } else {
                 FolderZip zip = folderOf(sender, sourcePath);
                 String prefix = zip.folderPath() + "/";
-                // the copied folder is one row in the recipient's history, like an uploaded folder
-                folderRow = openFolder(recipientRoot, recipient, null, join(outDirName, zip.zipName()));
-                long total = 0;
                 for (FileUpload source : zip.files()) {
                     String rest = source.getFilename().substring(prefix.length());
                     int slash = rest.lastIndexOf('/');
                     String directory = slash < 0 ? zip.zipName() : zip.zipName() + "/" + rest.substring(0, slash);
                     copyOne(source, outDir, recipient, directory, made);
-                    total += source.getFileSize();
                 }
-                fileDAO.addToSize(recipient, folderRow.stamp(), total);
             }
         } catch (IOException | RuntimeException e) {
             for (Path copy : made) {
@@ -342,7 +328,6 @@ public class FileService {
                 }
                 fileDAO.deleteByUploadedByAndFilename(recipient, slashed(copy));
             }
-            dropEmptyNewFolder(recipient, folderRow);
             throw e;
         }
     }
@@ -382,7 +367,7 @@ public class FileService {
                 if (isUnnamed(file)) continue;
                 String name = file.getOriginalFilename().replace('\\', '/');
                 name = name.substring(name.lastIndexOf('/') + 1);
-                pending.add(new Pending(file, checkName(name), directory, null));
+                pending.add(new Pending(file, checkName(name), directory));
             }
         }
         return storeAll(pending, userId, ip);
@@ -402,7 +387,7 @@ public class FileService {
                 if (directory.length() > MAX_DIRECTORY_LENGTH) {
                     throw new IllegalArgumentException("Folder path is too long.");
                 }
-                pending.add(new Pending(file, checkName(path.substring(slash + 1)), directory, topFolderKey(parent, path)));
+                pending.add(new Pending(file, checkName(path.substring(slash + 1)), directory));
             }
         }
         if (parent.isEmpty()) {
@@ -426,7 +411,7 @@ public class FileService {
         if (parent.isEmpty()) rejectReservedName(directory);
         String name = checkName(path.substring(slash + 1));
         enforceLimits(userDAO.findById(userId), name, file.getSize());
-        store(new Pending(file, name, directory, topFolderKey(parent, path)),
+        store(new Pending(file, name, directory),
                 userRootFor(userId), usernameFor(userId), ip, overwrite);
     }
 
@@ -526,9 +511,6 @@ public class FileService {
             throw new IllegalArgumentException("A file with this name already exists here.");
         }
 
-        // A file of an uploaded folder: the folder gets its own row (made by the first file), so Upload history
-        // can show the folder as one entry.
-        FolderRef folder = p.folderKey() == null ? null : openFolder(root, username, abbreviate(ip, 45), p.folderKey());
         try {
             Files.createDirectories(directory);
             try (InputStream in = p.file().getInputStream()) {
@@ -540,76 +522,14 @@ public class FileService {
             if (existing != null && !retireOverwritten(existing, root)) {
                 throw new IOException("The old file could not be replaced");   // the catch below undoes the new copy
             }
-            if (folder != null) {
-                fileDAO.addToSize(username, folder.stamp(),
-                        p.file().getSize() - (existing == null ? 0 : existing.getFileSize()));
-            }
         } catch (RuntimeException | IOException e) {
             Files.deleteIfExists(destination);                       // never leave an orphan file on disk
             try {
                 fileDAO.deleteByUploadedByAndFilename(username, filename);   // nor a row without its file
-                dropEmptyNewFolder(username, folder);
             } catch (RuntimeException ignored) {
                 log.warn("Could not undo the database rows of {}", filename);
             }
             throw e;
-        }
-    }
-
-    /**
-     * The first folder of a chosen folder's path ("Photos" in "Photos/2024/a.jpg") below where it was dropped
-     * ("in" gives "in/Photos"). Null for a single file.
-     */
-    private static String topFolderKey(String parent, String path) {
-        int slash = path.indexOf('/');
-        return slash < 0 ? null : join(parent, path.substring(0, slash));
-    }
-
-    /**
-     * The files-table row of an uploaded folder (filename = the folder's full path + "/"). If the folder already has
-     * a live row (a second upload into the same folder, or the files of one upload arriving one by one) that row is
-     * used; otherwise a new one is made.
-     */
-    private FolderRef openFolder(Path root, String username, String ip, String folderKey) {
-        Path folder = root.resolve(folderKey).normalize();
-        if (!folder.startsWith(root) || folder.equals(root)) throw new IllegalArgumentException("Invalid folder.");
-        String path = slashed(folder) + "/";
-        if (path.length() > MAX_PATH_LENGTH) throw new IllegalArgumentException("The path is too long.");
-        synchronized (folderLock) {
-            FileUpload existing = fileDAO.findLiveFolder(username, path);
-            if (existing != null) return new FolderRef(existing.getUploadTimestamp(), path, false);
-            LocalDateTime stamp = Stamp.next();
-            if (fileDAO.save(newRow(stamp, path, ip, username, 0)) != 1) {
-                throw new IllegalStateException("Folder information could not be saved");
-            }
-            return new FolderRef(stamp, path, true);
-        }
-    }
-
-    /** Undo: a folder row made for an upload that then failed, before any file of it was kept. */
-    private void dropEmptyNewFolder(String username, FolderRef folder) {
-        if (folder == null || !folder.created()) return;
-        try {
-            synchronized (folderLock) {
-                if (fileDAO.countLiveFilesUnder(username, folder.path()) == 0) {
-                    fileDAO.removeRow(username, folder.stamp());
-                }
-            }
-        } catch (RuntimeException e) {
-            log.warn("Could not undo the folder row {}", folder.path(), e);
-        }
-    }
-
-    /** A folder row is DELETED once none of its files is left (they were deleted one by one, or with the folder). */
-    private void retireEmptyFolders(String username) {
-        try {
-            for (FileUpload folder : fileDAO.findLiveFolders(username)) {
-                if (fileDAO.countLiveFilesUnder(username, folder.getFilename()) == 0) {
-                    fileDAO.markDeleted(username, folder.getUploadTimestamp());
-                }
-            }
-        } catch (RuntimeException e) {
-            log.warn("Could not update the folder rows of {}", username, e);
         }
     }
 
@@ -692,7 +612,6 @@ public class FileService {
         if (stamp == null || root == null) return null;
         FileUpload file = fileDAO.findByUploadedByAndTimestamp(user.getUsername(), stamp);
         if (file == null || !deleteStored(file, root)) return null;
-        retireEmptyFolders(user.getUsername());
         String rel = relOf(file, root);
         return rel == null ? "" : parentOf(rel);
     }
@@ -711,7 +630,6 @@ public class FileService {
                 removed++;
             }
         }
-        retireEmptyFolders(user.getUsername());
         return removed;
     }
 
