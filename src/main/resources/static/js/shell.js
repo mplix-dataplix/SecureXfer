@@ -306,7 +306,7 @@ async function findConflicts(uploadUrl, parentKey, items) {
         if (!/\/drive\/?$/.test(location.pathname) || Date.now() - lastRefresh < 3000) return;
         const choosing = Array.from(document.querySelectorAll('form[data-upload] input[type="file"]'))
             .some((input) => input.files.length);
-        if (choosing) return;
+        if (choosing || document.activeElement?.closest('.filter-bar')) return;   // don't wipe typing
         const search = document.querySelector('input[data-page-filter]');
         if (search && (search.value || document.activeElement === search)) return;   // keep the filtered view steady
         lastRefresh = Date.now();

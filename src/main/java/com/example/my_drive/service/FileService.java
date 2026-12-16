@@ -814,6 +814,7 @@ public class FileService {
         item.setUploadId(Stamp.text(f.getUploadTimestamp()));
         item.setName(name);
         item.setSizeText(humanSize(f.getFileSize()));
+        item.setSizeBytes((long) f.getFileSize());
         item.setTypeText(dot > 0 && dot < name.length() - 1 ? name.substring(dot + 1).toUpperCase(Locale.ROOT) + " file" : "File");
         item.setUploadTime(f.getUploadTime());
         item.setUploadedText(whenText(f.getUploadTime()));
@@ -839,6 +840,7 @@ public class FileService {
         item.setPath(key);
         item.setFileCount(entries.size());
         item.setSizeText(humanSize(total));
+        item.setSizeBytes(total);
         item.setTypeText("Folder");
         item.setUploadTime(latest);
         item.setUploadedText(whenText(latest));

@@ -1,7 +1,10 @@
 package com.example.my_drive.controller;
 
+import com.example.my_drive.model.DriveFilter;
 import com.example.my_drive.model.DriveItem;
+import com.example.my_drive.model.DriveSort;
 import com.example.my_drive.model.DriveView;
+import com.example.my_drive.model.HistoryPage;
 import com.example.my_drive.model.User;
 import com.example.my_drive.service.FileService;
 import com.example.my_drive.service.ShareService;
@@ -11,6 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.InvalidMediaTypeException;
@@ -32,6 +36,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -55,6 +60,15 @@ public class DriveController {
     @GetMapping
     public String drive(Authentication authentication,
                         @RequestParam(defaultValue = "") String path,
+                        @RequestParam(defaultValue = "") String q,
+                        @RequestParam(defaultValue = "") String type,
+                        @RequestParam(defaultValue = "") String within,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                        @RequestParam(defaultValue = "1") int page,
+                        @RequestParam(defaultValue = "0") int size,
+                        @RequestParam(defaultValue = "") String sort,
+                        @RequestParam(defaultValue = "") String dir,
                         Model model, RedirectAttributes redirect) {
         String userId = userId(authentication);
 
@@ -69,14 +83,33 @@ public class DriveController {
         }
 
         DriveView view = fileService.getView(userId, shown);
-        model.addAttribute("items", view.getItems());
-        model.addAttribute("recent", shown.isEmpty() ? fileService.getRecent(userId, 4) : List.of());
+        DriveFilter filter = new DriveFilter(q, type, within, from, to);
+        HistoryPage<DriveItem> pg = pageOf(new DriveSort(sort, dir).apply(filter.apply(view.getItems())), page, size);
+        long folderCount = view.getItems().stream().filter(DriveItem::isFolder).count();
+
+        model.addAttribute("pg", pg);
+        model.addAttribute("sort", new DriveSort(sort, dir));
+        model.addAttribute("filter", filter);
+        model.addAttribute("pageSizes", HistoryPage.SIZES);
+        model.addAttribute("folderCount", folderCount);
+        model.addAttribute("fileCount", view.getItems().size() - folderCount);
+        boolean firstView = shown.isEmpty() && !filter.isActive() && pg.getPage() == 1;
+        model.addAttribute("recent", firstView ? fileService.getRecent(userId, 4) : List.of());
         model.addAttribute("trail", view.getTrail());
         model.addAttribute("locationName", view.getLocationName());
         model.addAttribute("current", shown);
         return "drive";
     }
 
+
+    private static HistoryPage<DriveItem> pageOf(List<DriveItem> all, int page, int size) {
+        int pageSize = HistoryPage.SIZES.contains(size) ? size : HistoryPage.DEFAULT_SIZE;
+        int pages = Math.max(1, (all.size() + pageSize - 1) / pageSize);
+        int current = Math.min(Math.max(page, 1), pages);
+        int start = (current - 1) * pageSize;
+        List<DriveItem> items = all.subList(start, Math.min(start + pageSize, all.size()));
+        return new HistoryPage<>(items, current, pageSize, all.size(), pages);
+    }
 
     @GetMapping("/share")
     public String sharePage(Authentication authentication,

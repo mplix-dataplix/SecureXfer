@@ -8,6 +8,7 @@ public class DriveItem {
     private String name;
     private String path;        // folders: key used to open, download and delete
     private String sizeText;
+    private Long sizeBytes;     // exact size for sorting; null for in / out / auto
     private String typeText;
     private LocalDateTime uploadTime;
     private String uploadedText;
@@ -29,6 +30,8 @@ public class DriveItem {
     public void setPath(String path) { this.path = path; }
     public String getSizeText() { return sizeText; }
     public void setSizeText(String sizeText) { this.sizeText = sizeText; }
+    public Long getSizeBytes() { return sizeBytes; }
+    public void setSizeBytes(Long sizeBytes) { this.sizeBytes = sizeBytes; }
     public String getTypeText() { return typeText; }
     public void setTypeText(String typeText) { this.typeText = typeText; }
     public LocalDateTime getUploadTime() { return uploadTime; }
