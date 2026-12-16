@@ -1100,6 +1100,8 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
 .dialog-confirm .form-actions { display: flex; flex-direction: row; width: 100%; justify-content: stretch; gap: .7rem; margin-top: 1.5rem; }
 .dialog-confirm .form-actions .btn { flex: 1; width: auto; }
 .dialog-confirm .btn-danger .ico { width: 1rem; height: 1rem; }
+.recent-card[hidden] { display: none; }    /* lets the top-bar search hide cards */
+
 /* My Drive: the filters and the table form one panel, with no gap between them. */
 #files { container-type: inline-size; }
 @container (min-width: 48rem) {

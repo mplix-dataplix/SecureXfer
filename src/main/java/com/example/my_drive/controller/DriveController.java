@@ -93,8 +93,8 @@ public class DriveController {
         model.addAttribute("pageSizes", HistoryPage.SIZES);
         model.addAttribute("folderCount", folderCount);
         model.addAttribute("fileCount", view.getItems().size() - folderCount);
-        boolean firstView = shown.isEmpty() && !filter.isActive() && pg.getPage() == 1;
-        model.addAttribute("recent", firstView ? fileService.getRecent(userId, 4) : List.of());
+        // First page: every recent item as cards. Inside a folder: the table.
+        model.addAttribute("recent", shown.isEmpty() ? fileService.getRecent(userId, Integer.MAX_VALUE) : List.of());
         model.addAttribute("trail", view.getTrail());
         model.addAttribute("locationName", view.getLocationName());
         model.addAttribute("current", shown);

@@ -33,6 +33,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -765,8 +766,9 @@ public class FileService {
         }
 
         List<DriveItem> recent = new ArrayList<>();
+        Map<String, DriveItem> areas = new HashMap<>();             // in / out / auto go at the end
         for (Map.Entry<String, List<Entry>> group : groups.entrySet()) {
-            if (recent.size() >= limit) break;
+            if (recent.size() >= limit && !group.getKey().startsWith("area:")) continue;
             List<Entry> list = group.getValue();
             Entry newest = list.get(0);
             String kind = group.getKey().substring(0, group.getKey().indexOf(':'));
@@ -779,7 +781,14 @@ public class FileService {
                 item.setSystem(kind.equals("area"));
                 item.setLatestName(fileNameOf(newest.file().getFilename()));
             }
-            recent.add(item);
+            if (kind.equals("area")) areas.put(name, item);
+            else recent.add(item);
+        }
+        for (String area : List.of(inDirName, outDirName, autoDirName)) {
+            DriveItem item = areas.get(area);
+            // Always listed, even when empty; auto only for admins.
+            if (item == null && (!area.equals(autoDirName) || isAdmin(userId))) item = systemFolder(area, 0);
+            if (item != null) recent.add(item);
         }
         return recent;
     }
