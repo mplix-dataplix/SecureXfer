@@ -1,6 +1,5 @@
 package com.example.my_drive.controller;
 
-import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
 import com.example.my_drive.service.DashboardService;
 import com.example.my_drive.service.UserService;
@@ -26,27 +25,9 @@ public class DashboardController {
         this.dashboardService = dashboardService;
     }
 
-    /** Where everyone lands after signing in. Admin wins when someone holds both kinds of role. */
+    /** One address for everyone; the person's access picks the view. */
     @GetMapping("/dashboard")
-    public String home(Authentication authentication) {
-        boolean admin = authentication.getAuthorities().stream()
-                .anyMatch(a -> Role.ADMIN_ACCESS.equals(a.getAuthority()));
-        return admin ? "redirect:/admin/dashboard" : "redirect:/user/dashboard";
-    }
-
-    @GetMapping("/admin/dashboard")
-    public String adminDashboard(Authentication authentication, Model model) {
-        fill(authentication, model);
-        return "admin-dashboard";
-    }
-
-    @GetMapping("/user/dashboard")
-    public String userDashboard(Authentication authentication, Model model) {
-        fill(authentication, model);
-        return "dashboard";
-    }
-
-    private void fill(Authentication authentication, Model model) {
+    public String dashboard(Authentication authentication, Model model) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) {
             throw new AccessDeniedException("Unknown account");
@@ -54,5 +35,6 @@ public class DashboardController {
         model.addAttribute("username", user.getUsername());
         model.addAttribute("timeoutMinutes", timeoutMinutes);
         model.addAttribute("stats", dashboardService.statsFor(user.getUserId()));
+        return user.isAdmin() ? "admin-dashboard" : "dashboard";
     }
 }

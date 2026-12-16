@@ -29,6 +29,6 @@ public class NavAdvice {
         model.addAttribute("username",authentication.getName());
         model.addAttribute("currentRoles",roles);
         model.addAttribute("isAdmin",admin);
-        model.addAttribute("navBase",admin ? "/admin" : "/user");
+        model.addAttribute("navBase",""); // for pages not yet updated; delete once no template uses it
     }
 }

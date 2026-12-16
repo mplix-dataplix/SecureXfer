@@ -5,7 +5,7 @@
 <th:block th:replace="~{fragments/layout :: shell('drive')}"></th:block>
 
 <main class="content"
-      th:with="drive=${navBase} + '/drive',
+      th:with="drive='/drive',
                folders=${items.?[folder]},
                files=${items.?[!folder]}">
     <div class="container">

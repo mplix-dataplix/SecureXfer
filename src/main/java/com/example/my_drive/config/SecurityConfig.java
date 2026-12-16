@@ -64,7 +64,6 @@ public class SecurityConfig {
                      "/error"
                      ).permitAll()
                 .requestMatchers("/admin/**").hasAuthority(Role.ADMIN_ACCESS)
-                .requestMatchers("/user/**").hasAuthority(Role.USER_ACCESS)
                 .anyRequest().authenticated())
 
             .formLogin(form -> form

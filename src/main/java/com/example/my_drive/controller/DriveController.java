@@ -36,7 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 @Controller
-@RequestMapping({"/user/drive", "/admin/drive"})
+@RequestMapping("/drive")
 public class DriveController {
 
     private static final Logger log = LoggerFactory.getLogger(DriveController.class);
@@ -53,7 +53,7 @@ public class DriveController {
     /* ------------------------------------------------------------------ browse */
 
     @GetMapping
-    public String drive(Authentication authentication, HttpServletRequest request,
+    public String drive(Authentication authentication,
                         @RequestParam(defaultValue = "") String path,
                         Model model, RedirectAttributes redirect) {
         String userId = userId(authentication);
@@ -65,7 +65,7 @@ public class DriveController {
             shown = "";
         }
         if (!shown.equals(path)) {
-            return backTo(request, redirect, shown);   // missing or tampered path: go somewhere valid
+            return backTo(redirect, shown);   // missing or tampered path: go somewhere valid
         }
 
         DriveView view = fileService.getView(userId, shown);
@@ -79,7 +79,7 @@ public class DriveController {
 
 
     @GetMapping("/share")
-    public String sharePage(Authentication authentication, HttpServletRequest request,
+    public String sharePage(Authentication authentication,
                             @RequestParam(required = false) String file,
                             @RequestParam(required = false) String folder,
                             @RequestParam(defaultValue = "") String path,
@@ -88,7 +88,7 @@ public class DriveController {
         DriveItem target = shareService.describeTarget(userId, file, folder);
         if (target == null) {
             redirect.addFlashAttribute("error", "Nothing to share there.");
-            return backTo(request, redirect, path);
+            return backTo(redirect, path);
         }
         model.addAttribute("target", target);
         model.addAttribute("recipients", userService.otherUsers(userId));
@@ -97,7 +97,7 @@ public class DriveController {
     }
 
     @PostMapping("/share")
-    public String share(Authentication authentication, HttpServletRequest request,
+    public String share(Authentication authentication,
                         @RequestParam(required = false) String file,
                         @RequestParam(required = false) String folder,
                         @RequestParam(defaultValue = "") String recipientId,
@@ -106,7 +106,7 @@ public class DriveController {
         String error = shareService.share(userId(authentication), file, folder, recipientId);
         if (error == null) {
             redirect.addFlashAttribute("notice", "Queued for sharing.");
-            return backTo(request, redirect, path);
+            return backTo(redirect, path);
         }
         redirect.addFlashAttribute("error", error);
         if (file != null && !file.isBlank()) {
@@ -117,7 +117,7 @@ public class DriveController {
         if (!path.isBlank()) {
             redirect.addAttribute("path", path);
         }
-        return "redirect:" + (request.getServletPath().startsWith("/admin") ? "/admin" : "/user") + "/drive/share";
+        return "redirect:/drive/share";
     }
     @PostMapping("/files")
     public String uploadFiles(Authentication authentication, HttpServletRequest request,
@@ -133,7 +133,7 @@ public class DriveController {
             log.error("File upload failed", e);
             redirect.addFlashAttribute("error", "Upload failed. Please try again.");
         }
-        return backTo(request, redirect, parentKey);
+        return backTo(redirect, parentKey);
     }
 
     @PostMapping("/folder")
@@ -150,7 +150,7 @@ public class DriveController {
             log.error("Folder upload failed", e);
             redirect.addFlashAttribute("error", "Upload failed. Please try again.");
         }
-        return backTo(request, redirect, parentKey);
+        return backTo(redirect, parentKey);
     }
 
     /* ---------------------------------------------------------------- download */
@@ -205,19 +205,19 @@ public class DriveController {
     /* ------------------------------------------------------------------ delete */
 
     @PostMapping("/delete/{uploadId}")
-    public String deleteFile(Authentication authentication, HttpServletRequest request,
+    public String deleteFile(Authentication authentication,
                              @PathVariable String uploadId, RedirectAttributes redirect) {
         String location = fileService.deleteFile(uploadId, userId(authentication));
         if (location == null) {
             redirect.addFlashAttribute("error", "File not found.");
-            return backTo(request, redirect, "");
+            return backTo(redirect, "");
         }
         redirect.addFlashAttribute("notice", "File deleted.");
-        return backTo(request, redirect, location);
+        return backTo(redirect, location);
     }
 
     @PostMapping("/delete-folder")
-    public String deleteFolder(Authentication authentication, HttpServletRequest request,
+    public String deleteFolder(Authentication authentication,
                                @RequestParam String path, RedirectAttributes redirect) {
                 try {
             String userId = userId(authentication);
@@ -231,7 +231,7 @@ public class DriveController {
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return backTo(request, redirect, FileService.parentOf(path));
+        return backTo(redirect, FileService.parentOf(path));
     }
 
     /* ----------------------------------------------------------------- helpers */
@@ -248,11 +248,11 @@ public class DriveController {
         return ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString();
     }
 
-    private static String backTo(HttpServletRequest request, RedirectAttributes redirect, String location) {
+    private static String backTo(RedirectAttributes redirect, String location) {
         if (location != null && !location.isBlank()) {
             redirect.addAttribute("path", location);
         }
-        return "redirect:" + (request.getServletPath().startsWith("/admin") ? "/admin" : "/user") + "/drive";
+        return "redirect:/drive";
     }
         @PostMapping("/upload")
     @ResponseBody

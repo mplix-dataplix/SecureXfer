@@ -150,12 +150,11 @@ public class UserService implements UserDetailsService {
     }
 
 
-    /** ROLE_<name> for each role, plus the access authorities SecurityConfig checks. */
+    /** ROLE_<name> for each role, plus ADMIN_ACCESS for admin roles. */
     private static String[] authoritiesOf(User user) {
         List<String> authorities = new ArrayList<>();
         user.getRoles().forEach(role -> authorities.add("ROLE_" + role));
         if (user.isAdmin()) authorities.add(Role.ADMIN_ACCESS);
-        if (user.getRoles().stream().anyMatch(role -> !Role.isAdminRole(role))) authorities.add(Role.USER_ACCESS);
         return authorities.toArray(String[]::new);
     }
 
