@@ -23,11 +23,18 @@
 
 
                 <div class="form-group">
-                    <label for="role">Role</label>
-                    <select id="role" class="form-control" name="role" required>
-                        <option value="USER" th:selected="${formRole != 'ADMIN'}">User</option>
-                        <option value="ADMIN" th:selected="${formRole == 'ADMIN'}">Admin</option>
-                    </select>
+                    <label>Roles</label>
+                    <div class="ue-protocols" role="group" aria-label="Assigned roles">
+                        <label class="ue-proto" th:each="r : ${roleOptions}">
+                            <input type="checkbox"
+                                name="roles"
+                                th:value="${r.name}"
+                                th:checked="${formRoles != null and formRoles.contains(r.name)}">
+                            <span class="ue-proto-body">
+                                <strong th:text="${r.name}">USER</strong>
+                            </span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="form-group">

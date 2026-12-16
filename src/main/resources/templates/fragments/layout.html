@@ -156,7 +156,7 @@
             <span class="avatar" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">A</span>
             <span class="side-user-text">
                 <strong th:text="${username}">admin</strong>
-                <small th:text="${isAdmin} ? 'Admin' : 'User'">User</small>
+                <small th:text="${currentRoles}" th:title="${currentRoles}">USER</small>
             </span>
             <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg>
         </a>
@@ -180,7 +180,7 @@
                                         <th:block th:case="'share-reports'">Share reports</th:block>
                     <th:block th:case="'accounts-add'">Add user</th:block>
                     <th:block th:case="'accounts-reset'">Reset password</th:block>
-                    <th:block th:case="'accounts-users'">Profile configuration</th:block>
+                    <th:block th:case="'accounts-users'">User Management</th:block>
                     <th:block th:case="'profile'">Profile management</th:block>
                     <th:block th:case="*">My Drive</th:block>
                 </span>

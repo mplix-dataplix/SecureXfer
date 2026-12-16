@@ -11,7 +11,7 @@ public class UserSettingsForm {
     private static final long KB = 1024L, MB = KB * 1024, GB = MB * 1024;
 
     private String username = "";
-    private String role = "USER";
+    private List<String> roles = new ArrayList<>();
     private List<String> protocols = new ArrayList<>();
     private String allowedExtensions = "";
     private String blockedExtensions = "";
@@ -24,7 +24,7 @@ public class UserSettingsForm {
     public static UserSettingsForm of(User user, List<String> protocols) {
         UserSettingsForm f = new UserSettingsForm();
         f.username = user.getUsername();
-        f.role = user.getRole().name();
+        f.roles = new ArrayList<>(user.getRoles());
         f.protocols = new ArrayList<>(protocols);
         f.allowedExtensions = user.getAllowedExtensions().replace(",", ", ");
         f.blockedExtensions = user.getBlockedExtensions().replace(",", ", ");
@@ -47,8 +47,8 @@ public class UserSettingsForm {
 
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
+    public List<String> getRoles() { return roles; }
+    public void setRoles(List<String> roles) { this.roles = roles; }
     public List<String> getProtocols() { return protocols; }
     public void setProtocols(List<String> protocols) { this.protocols = protocols; }
     public String getAllowedExtensions() { return allowedExtensions; }

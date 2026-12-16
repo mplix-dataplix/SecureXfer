@@ -6,14 +6,14 @@
 <main class="content">
     <div class="container">
         <h1 class="page-title">User Management</h1>
-        
+
         <section class="card">
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
                         <tr>
                             <th>Username</th>
-                            <th>Role</th>
+                            <th>Roles</th>
                             <th>Status</th>
                             <th>Created</th>
                             <th class="col-actions">Actions</th>
@@ -27,7 +27,7 @@
                                     <span th:if="${row.self}" class="badge">You</span>
                                 </div>
                             </td>
-                            <td data-label="Role" th:text="${row.role == 'ADMIN'} ? 'Admin' : 'User'">User</td>
+                            <td data-label="Roles" th:text="${row.role}">USER</td>
                             <td data-label="Status">
                                 <span class="badge" th:classappend="${row.locked} ? 'danger' : 'ok'"
                                       th:text="${row.locked} ? 'Locked' : 'Active'">Active</span>

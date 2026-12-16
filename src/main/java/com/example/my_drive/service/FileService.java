@@ -6,7 +6,6 @@ import com.example.my_drive.dao.UserDAO;
 import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.FileUpload;
-import com.example.my_drive.model.Role;
 import com.example.my_drive.model.Stamp;
 import com.example.my_drive.model.User;
 import org.slf4j.Logger;
@@ -142,12 +141,12 @@ public class FileService {
      * Creates uploads/username/in and out for everyone, and auto for admins only.
      * Best effort: a problem is logged, not thrown.
      */
-    public void ensureUserFolders(String username, Role role) {
+    public void ensureUserFolders(String username, boolean admin) {
         try {
             Path root = userRoot(username);
             Files.createDirectories(root.resolve(inDirName));
             Files.createDirectories(root.resolve(outDirName));
-            if (role == Role.ADMIN) {
+            if (admin) {
                 Files.createDirectories(root.resolve(autoDirName));
             }
         } catch (IOException | RuntimeException e) {
@@ -175,8 +174,8 @@ public class FileService {
         if (user == null) return;
         try {
             Path root = userRoot(user.getUsername());
-            ensureUserFolders(user.getUsername(), user.getRole());
-            if (user.getRole() != Role.ADMIN) removeAutoFolder(user.getUsername(), root);
+            ensureUserFolders(user.getUsername(), user.isAdmin());
+            if (!user.isAdmin()) removeAutoFolder(user.getUsername(), root);
 
             String in = root.resolve(inDirName).toString();
             String out = root.resolve(outDirName).toString();
@@ -209,13 +208,9 @@ public class FileService {
         }
     }
 
-    private Role roleOf(String userId) {
-        User user = userDAO.findById(userId);
-        return user == null ? Role.USER : user.getRole();
-    }
-
     private boolean isAdmin(String userId) {
-        return roleOf(userId) == Role.ADMIN;
+        User user = userDAO.findById(userId);
+        return user != null && user.isAdmin();
     }
 
     /**
@@ -236,7 +231,7 @@ public class FileService {
                 fileDAO.rewritePathPrefix(oldPrefix, newPrefix);
                 shareDAO.rewritePathPrefix(oldPrefix, newPrefix);
             }
-            ensureUserFolders(newName, roleOf(userId));
+            ensureUserFolders(newName, isAdmin(userId));
             return null;
         } catch (IOException | RuntimeException e) {
             log.error("Could not rename the storage folder {} to {}", oldName, newName, e);

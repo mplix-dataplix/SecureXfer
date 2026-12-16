@@ -1,5 +1,6 @@
 package com.example.my_drive.config;
 
+import com.example.my_drive.model.Role;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,8 +63,8 @@ public class SecurityConfig {
                      "/img/**",
                      "/error"
                      ).permitAll()
-                .requestMatchers("/admin/**").hasRole("ADMIN")
-                .requestMatchers("/user/**").hasRole("USER")
+                .requestMatchers("/admin/**").hasAuthority(Role.ADMIN_ACCESS)
+                .requestMatchers("/user/**").hasAuthority(Role.USER_ACCESS)
                 .anyRequest().authenticated())
 
             .formLogin(form -> form

@@ -1,5 +1,6 @@
 package com.example.my_drive.service;
 
+import com.example.my_drive.dao.RoleDAO;
 import com.example.my_drive.dao.UserDAO;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserOption;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 
@@ -38,13 +40,15 @@ public class UserService implements UserDetailsService {
     private static final String HTTP = "HTTP";
 
     private final UserDAO userDAO;
+    private final RoleDAO roleDAO;
     private final PasswordEncoder passwordEncoder;
     private final FileService fileService;
     private final SessionRegistry sessionRegistry;
 
-    public UserService(UserDAO userDAO, PasswordEncoder passwordEncoder,
+    public UserService(UserDAO userDAO, RoleDAO roleDAO, PasswordEncoder passwordEncoder,
                        FileService fileService, SessionRegistry sessionRegistry) {
         this.userDAO=userDAO;
+        this.roleDAO=roleDAO;
         this.passwordEncoder=passwordEncoder;
         this.fileService=fileService;
         this.sessionRegistry=sessionRegistry;
@@ -52,21 +56,27 @@ public class UserService implements UserDetailsService {
 
     public String register(String username,String password,String confirmPassword) 
     {
-        return createAccount(username,password,confirmPassword,Role.USER);
-
+        return createAccount(username,password,confirmPassword,Set.of(RoleDAO.DEFAULT_ROLE));
     }
 
-    public String createAccountAsAdmin(String username,String password,String confirmPassword,String roleName) 
+    public String createAccountAsAdmin(String username,String password,String confirmPassword,List<String> roleNames)
     {
-        Role role=Role.fromString(roleName);
-        if(role==null) 
+        Set<String> roles=validRoles(roleNames);
+        if(roles==null)
         {
-            return "Choose a valid role";
+            return "Choose at least one valid role";
         }
-        return createAccount(username,password,confirmPassword,role);
+        return createAccount(username,password,confirmPassword,roles);
     }
 
-    private String createAccount(String username,String password,String confirmPassword,Role role)
+    /** The chosen role names, or null if none were chosen or one is not in the roles table. */
+    private Set<String> validRoles(List<String> names) {
+        if (names == null || names.isEmpty()) return null;
+        Set<String> result = new LinkedHashSet<>(names);
+        return result.stream().allMatch(name -> roleDAO.findByName(name) != null) ? result : null;
+    }
+
+    private String createAccount(String username,String password,String confirmPassword,Set<String> roles)
      {
         String name=normalize(username);
         if(!name.matches(USERNAME_REGEX)) 
@@ -89,8 +99,9 @@ public class UserService implements UserDetailsService {
 
         try {
             String[] dirs=fileService.accountPaths(name);     // full paths of in and out
-            userDAO.save(new User(null, name, passwordEncoder.encode(password), role, dirs[0], dirs[1]));
-            fileService.ensureUserFolders(name,role);          // in and out; auto for admins only
+            userDAO.save(new User(null, name, passwordEncoder.encode(password),
+                    roles, dirs[0], dirs[1]));
+            fileService.ensureUserFolders(name,roles.stream().anyMatch(Role::isAdminRole));   // in and out; auto for admins only
             return null;
         } 
         catch (DataIntegrityViolationException duplicate) 
@@ -132,12 +143,25 @@ public class UserService implements UserDetailsService {
         }
         boolean httpAllowed = userDAO.findProtocols(user.getUserId()).contains(HTTP);
         return org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername()).password(user.getPassword()).roles(user.getRole().name())
+                .withUsername(user.getUsername()).password(user.getPassword()).authorities(authoritiesOf(user))
                 .accountLocked(!user.isEnabled())
                 .disabled(!httpAllowed)               // no HTTP = cannot sign in to the website
                 .build();
     }
 
+
+    /** ROLE_<name> for each role, plus the access authorities SecurityConfig checks. */
+    private static String[] authoritiesOf(User user) {
+        List<String> authorities = new ArrayList<>();
+        user.getRoles().forEach(role -> authorities.add("ROLE_" + role));
+        if (user.isAdmin()) authorities.add(Role.ADMIN_ACCESS);
+        if (user.getRoles().stream().anyMatch(role -> !Role.isAdminRole(role))) authorities.add(Role.USER_ACCESS);
+        return authorities.toArray(String[]::new);
+    }
+
+    public List<Role> roles() {
+        return roleDAO.findAll();
+    }
 
     private static String normalize(String username) {
         return username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
@@ -203,7 +227,7 @@ public class UserService implements UserDetailsService {
     }
 
     /** Change another account's username and role. Returns an error message, or null on success. */
-    public String updateAccount(String adminUserId, String targetUserId, String username, String roleName) {
+    private String updateAccount(String adminUserId, String targetUserId, String username, List<String> roleNames) {
         if (targetUserId.equals(adminUserId))
             return "You can't edit your own account here.";
         User target = userDAO.findById(targetUserId);
@@ -213,10 +237,10 @@ public class UserService implements UserDetailsService {
         String name = normalize(username);
         if (!name.matches(USERNAME_REGEX))
             return USERNAME_ERROR;
-        Role role = Role.fromString(roleName);
-        if (role == null)
-            return "Choose a valid role";
-        if (name.equals(target.getUsername()) && role == target.getRole())
+        Set<String> roles = validRoles(roleNames);
+        if (roles == null)
+            return "Choose at least one valid role";
+        if (name.equals(target.getUsername()) && target.getRoles().equals(roles))
             return null;                            // nothing changed
 
                 boolean renamed = false;
@@ -229,7 +253,7 @@ public class UserService implements UserDetailsService {
             renamed = true;
         }
         try {
-            userDAO.updateProfile(targetUserId, name, role.name());
+            userDAO.updateProfile(targetUserId, name, roles);
         } catch (DataIntegrityViolationException duplicate) {
             if (renamed) fileService.renameUserStorage(targetUserId, name, target.getUsername());
             return "That username is already taken.";
@@ -293,10 +317,8 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
     User target = userDAO.findById(targetUserId);
     if (target == null)
         return "That account no longer exists.";
-        if (targetUserId.equals(adminUserId))
+    if (targetUserId.equals(adminUserId))
         return "You can't edit your own account here.";
-    if (userDAO.findById(targetUserId) == null)
-        return "That account no longer exists.";
 
     List<String> protocols;
     List<String> allowed;
@@ -323,7 +345,7 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
         return invalid.getMessage();
     }
 
-    String error = updateAccount(adminUserId, targetUserId, form.getUsername(), form.getRole());
+    String error = updateAccount(adminUserId, targetUserId, form.getUsername(), form.getRoles());
     if (error != null)
         return error;
 

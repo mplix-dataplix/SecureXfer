@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS users (
     user_id       BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,   -- 1, 2, 3 ... made by the database
     username      VARCHAR(30)  NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
-    role          VARCHAR(10)  NOT NULL DEFAULT 'USER',
     enabled       BOOLEAN      NOT NULL DEFAULT TRUE,                 -- FALSE = disabled, cannot sign in
     in_path       VARCHAR(1024) NOT NULL DEFAULT '',                  -- full path of the in folder
     out_path      VARCHAR(1024) NOT NULL DEFAULT '',                  -- full path of the out folder
@@ -21,8 +20,23 @@ CREATE TABLE IF NOT EXISTS users (
     max_size      BIGINT        NOT NULL DEFAULT 1073741824,          -- 1 GB
     allowed_extensions VARCHAR(1000) NOT NULL DEFAULT '',
     blocked_extensions VARCHAR(1000) NOT NULL DEFAULT '',
-    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT chk_users_role CHECK (role IN ('ADMIN', 'USER'))
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS roles (
+    role_id INT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    name    VARCHAR(30) NOT NULL UNIQUE
+);
+
+-- Safe to run again: existing names are skipped.
+INSERT IGNORE INTO roles (name) VALUES ('USER'), ('ADMIN'), ('SUPER_ADMIN');
+
+CREATE TABLE IF NOT EXISTS user_roles (
+    user_id BIGINT NOT NULL,
+    role_id INT    NOT NULL,
+    PRIMARY KEY (user_id, role_id),
+    CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles (role_id)
 );
 
 CREATE TABLE IF NOT EXISTS user_protocols (

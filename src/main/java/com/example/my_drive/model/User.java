@@ -1,5 +1,7 @@
 package com.example.my_drive.model;
 
+import java.util.Set;
+
 public class User {
 
     /** New accounts start with a minimum size of 1 KB and a maximum of 1 GB. */
@@ -9,7 +11,7 @@ public class User {
     private final String userId;
     private final String username;
     private final String password; // BCrypt hash
-    private final Role role;
+    private final Set<String> roles;  // names from the roles table
     private final boolean enabled;  // a disabled account cannot sign in
     private final String inPath;    // full path of the account's in folder
     private final String outPath;   // full path of the account's out folder
@@ -18,28 +20,20 @@ public class User {
     private final String allowedExtensions;   // comma separated, empty = no restriction
     private final String blockedExtensions;   // comma separated, empty = nothing blocked
 
-    public User(String userId, String username, String password, Role role) {
-        this(userId, username, password, role, true);
-    }
-
-    public User(String userId, String username, String password, Role role, boolean enabled) {
-        this(userId, username, password, role, enabled, "", "",
-                DEFAULT_MIN_SIZE, DEFAULT_MAX_SIZE, "", "");
-    }
-
     /** A new account: enabled, default size limits, no extension rules. */
-    public User(String userId, String username, String password, Role role, String inPath, String outPath) {
-        this(userId, username, password, role, true, inPath, outPath,
+    public User(String userId, String username, String password, Set<String> roles,
+                String inPath, String outPath) {
+        this(userId, username, password, roles, true, inPath, outPath,
                 DEFAULT_MIN_SIZE, DEFAULT_MAX_SIZE, "", "");
     }
 
-    public User(String userId, String username, String password, Role role, boolean enabled,
+    public User(String userId, String username, String password, Set<String> roles, boolean enabled,
                 String inPath, String outPath, long minSize, long maxSize,
                 String allowedExtensions, String blockedExtensions) {
         this.userId = userId;
         this.username = username;
         this.password = password;
-        this.role = role;
+        this.roles = Set.copyOf(roles);
         this.enabled = enabled;
         this.inPath = inPath == null ? "" : inPath;
         this.outPath = outPath == null ? "" : outPath;
@@ -52,7 +46,9 @@ public class User {
     public String getUserId() { return userId; }
     public String getUsername() { return username; }
     public String getPassword() { return password; }
-    public Role getRole() { return role; }
+    public Set<String> getRoles() { return roles; }
+    public String getRole() { return String.join(", ", roles); }
+    public boolean isAdmin() { return roles.stream().anyMatch(Role::isAdminRole); }
     public boolean isEnabled() { return enabled; }
     public String getInPath() { return inPath; }
     public String getOutPath() { return outPath; }

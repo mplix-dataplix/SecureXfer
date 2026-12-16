@@ -3,7 +3,6 @@ package com.example.my_drive.controller;
 import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserSettingsForm;
-import com.example.my_drive.service.DashboardService;
 import com.example.my_drive.service.UserService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -17,32 +16,31 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
+
 @Controller
 @RequestMapping("/admin")
 public class AdminController {
 
     private final UserService userService;
 
-    private final DashboardService dashboardService;
-
-    public AdminController(UserService userService, DashboardService dashboardService) {
+    public AdminController(UserService userService) {
         this.userService = userService;
-        this.dashboardService = dashboardService;
     }
 
     /** Runs before every handler in this controller. */
     @ModelAttribute
     public void requireAdmin(Authentication authentication) {
         User current = userService.findByUsername(authentication.getName());
-        if (current == null || current.getRole() != Role.ADMIN) {
+        if (current == null || !current.isAdmin()) {
             throw new AccessDeniedException("Admin role required");
         }
     }
 
-    @GetMapping("/dashboard")
-    public String dashboard(Authentication authentication, Model model) {
-        model.addAttribute("stats", dashboardService.statsFor(currentUserId(authentication)));
-        return "admin-dashboard";
+    /** The role dropdowns are filled from the roles table. */
+    @ModelAttribute("roleOptions")
+    public List<Role> roleOptions() {
+        return userService.roles();
     }
 
     /* ------------------------------------------------ Accounts > Add user */
@@ -56,13 +54,13 @@ public class AdminController {
     public String createUser(@RequestParam(defaultValue = "") String username,
                              @RequestParam(defaultValue = "") String password,
                              @RequestParam(defaultValue = "") String confirmPassword,
-                             @RequestParam(defaultValue = "") String role,
+                             @RequestParam(required = false) List<String> roles,
                              Model model, RedirectAttributes redirect) {
-        String error = userService.createAccountAsAdmin(username, password, confirmPassword, role);
+        String error = userService.createAccountAsAdmin(username, password, confirmPassword, roles);
         if (error != null) {
             model.addAttribute("error", error);
             model.addAttribute("formUsername", username);
-            model.addAttribute("formRole", role);
+            model.addAttribute("formRoles", roles == null ? List.of() : roles);
             return "admin-accounts";
         }
         redirect.addFlashAttribute("notice", "Account created.");
@@ -122,7 +120,7 @@ public class AdminController {
     }
 
     @GetMapping("/accounts/users/{id}/edit")
-public String editPage(Authentication authentication, @PathVariable String id,
+    public String editPage(Authentication authentication, @PathVariable String id,
                        Model model, RedirectAttributes redirect) {
     User target = userService.findById(id);
     if (target == null || target.getUserId().equals(currentUserId(authentication))) {
