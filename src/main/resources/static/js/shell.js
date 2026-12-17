@@ -283,7 +283,7 @@ async function findConflicts(uploadUrl, parentKey, items) {
         ui.file.textContent = '';
         ui.info.textContent = `${fmtBytes(batch.done)} uploaded in ${fmtTime((Date.now() - batch.startedAt) / 1000)}`;
         setCloseLabel('Close');
-        refreshDriveList();
+        refreshDriveList(true);
         if (!failed) hideTimer = setTimeout(() => { panel.hidden = true; }, 6000);
     }
 
@@ -329,16 +329,16 @@ async function findConflicts(uploadUrl, parentKey, items) {
         const toggle = $('nav-toggle');
         if (toggle) toggle.checked = false;
         if (push && res.url !== location.href) history.pushState(null, '', res.url);
-        window.scrollTo(0, 0);
+        if (push) window.scrollTo(0, 0);       // a background refresh keeps your place
     }
 
     /** Re-list the drive as files arrive, unless the person is in the middle of choosing files. */
-    function refreshDriveList() {
-        if (!/\/drive\/?$/.test(location.pathname) || Date.now() - lastRefresh < 3000) return;
+    function refreshDriveList(force) {
+        if (!/\/drive\/?$/.test(location.pathname) || (!force && Date.now() - lastRefresh < 10000)) return;
         const choosing = Array.from(document.querySelectorAll('form[data-upload] input[type="file"]'))
             .some((input) => input.files.length);
         if (choosing || document.activeElement?.closest('.filter-bar')) return;   // don't wipe typing
-        if (document.querySelector('.bulk-check:checked')) return;                // or a selection
+        if (document.querySelector('.bulk-check:checked, dialog[open]')) return;                // or a selection
         const search = document.querySelector('input[data-page-filter]');
         if (search && (search.value || document.activeElement === search)) return;   // keep the filtered view steady
         lastRefresh = Date.now();

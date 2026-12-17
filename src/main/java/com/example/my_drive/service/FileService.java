@@ -514,10 +514,9 @@ public class FileService {
 
         try {
             Files.createDirectories(directory);
-            try (InputStream in = p.file().getInputStream()) {
-                Files.copy(in, destination);
-            }
-            if (fileDAO.save(newRow(stamp, filename, abbreviate(ip, 45), username, p.file().getSize())) != 1) {
+            long size = p.file().getSize();                          // read before the temp file is moved
+            p.file().transferTo(destination.toAbsolutePath().toFile());   // moves the temp file when it can, else copies
+            if (fileDAO.save(newRow(stamp, filename, abbreviate(ip, 45), username, size)) != 1) {
                 throw new IOException("File information could not be saved");
             }
             if (existing != null && !retireOverwritten(existing, root)) {

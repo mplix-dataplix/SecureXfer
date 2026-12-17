@@ -186,7 +186,8 @@
         </div>
 
         <div class="topbar-right">
-            <label class="search" title="Filters the items listed on this page">
+            <label class="search" title="Filters the items listed on this page"
+                   th:unless="${active == 'profile' or active == 'accounts-reset' or active == 'accounts-add' or active == 'dashboard'}">
                 <svg th:replace="~{fragments/layout :: icon('search')}"></svg>
                 <input type="search" data-page-filter placeholder="Search..." autocomplete="off" spellcheck="false" aria-label="Search the items on this page">
                 

@@ -11,8 +11,8 @@
                 <span class="stat-go"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
             </span>
             <span class="stat-number" th:text="${#numbers.formatInteger(stats.total, 1, 'COMMA')}">0</span>
-            <span class="stat-label">Total files</span>
-            <span class="stat-note">Everything in your drive</span>
+            <span class="stat-label">Total file activity</span>
+            
         </a>
 
         <a class="stat-tile stat-uploaded" th:classappend="${stats.uploaded == 0} ? 'is-zero'" th:href="@{|${base}/drive|}">

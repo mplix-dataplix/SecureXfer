@@ -24,9 +24,9 @@
         </div>
 
         <p class="dialog-text" th:id="|${id}-text|">
-            <span th:if="${item.folder}">The folder and everything inside it will be removed.</span>
+            <span th:if="${item.folder}">The folder with its contents will be removed.</span>
             <span th:unless="${item.folder}">This file will be removed.</span>
-            This can't be undone.
+            <br>
         </p>
 
         <div class="form-actions">
