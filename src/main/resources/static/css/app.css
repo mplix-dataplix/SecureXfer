@@ -1108,3 +1108,8 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
     #files .filter-bar { margin-bottom: 0; border-bottom: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
     #files .data-table { border-top: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 }
+
+/* Add user: roles get a full row of their own, below the text fields. */
+.card-narrow .role-group { grid-column: 1 / -1; }
+.role-group .ue-protocols { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); margin-top: 0; }
+.form-group.role-group .ue-proto { margin: 0; }

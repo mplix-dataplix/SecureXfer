@@ -23,6 +23,17 @@
 
 
                 <div class="form-group">
+                    <label for="password">Password</label>
+                    <div th:replace="~{fragments/layout :: passwordInput('password', 'new-password', 'pw-hint')}"></div>
+                    <p id="pw-hint" class="hint">At least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol. Must not contain the username.</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm password</label>
+                    <div th:replace="~{fragments/layout :: passwordInput('confirmPassword', 'new-password', null)}"></div>
+                </div>
+
+                <div class="form-group role-group">
                     <label>Roles</label>
                     <div class="ue-protocols" role="group" aria-label="Assigned roles">
                         <label class="ue-proto" th:each="r : ${roleOptions}">
@@ -36,18 +47,6 @@
                         </label>
                     </div>
                 </div>
-
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <div th:replace="~{fragments/layout :: passwordInput('password', 'new-password', 'pw-hint')}"></div>
-                    <p id="pw-hint" class="hint">At least 10 characters with a lowercase letter, an uppercase letter, a number and a symbol. Must not contain the username.</p>
-                </div>
-
-                <div class="form-group">
-                    <label for="confirmPassword">Confirm password</label>
-                    <div th:replace="~{fragments/layout :: passwordInput('confirmPassword', 'new-password', null)}"></div>
-                </div>
-
 
                 <button type="submit" class="btn btn-primary">Create account</button>
             </form>
