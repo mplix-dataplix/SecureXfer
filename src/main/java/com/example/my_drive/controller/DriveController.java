@@ -37,6 +37,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -265,6 +266,44 @@ public class DriveController {
             redirect.addFlashAttribute("error", e.getMessage());
         }
         return backTo(redirect, FileService.parentOf(path));
+    }
+
+    /**
+     * Deletes every ticked file and folder. The values are read from the request directly because Spring would
+     * split a single folder name that contains a comma into two.
+     */
+    @PostMapping("/delete-selected")
+    public String deleteSelected(Authentication authentication, HttpServletRequest request,
+                                 @RequestParam(defaultValue = "") String path, RedirectAttributes redirect) {
+        String userId = userId(authentication);
+        int deleted = 0;
+        int failed = 0;
+        for (String uploadId : values(request, "files")) {
+            if (fileService.deleteFile(uploadId, userId) != null) deleted++;
+            else failed++;
+        }
+        for (String folder : values(request, "folders")) {
+            try {
+                if (fileService.deleteFolder(userId, folder) > 0) deleted++;
+                else failed++;
+            } catch (IllegalArgumentException e) {
+                failed++;
+            }
+        }
+        if (deleted > 0) {
+            redirect.addFlashAttribute("notice", "Deleted " + deleted + (deleted == 1 ? " item." : " items."));
+        }
+        if (failed > 0) {
+            redirect.addFlashAttribute("error", failed + (failed == 1 ? " item" : " items") + " could not be deleted.");
+        } else if (deleted == 0) {
+            redirect.addFlashAttribute("error", "Nothing was selected.");
+        }
+        return backTo(redirect, path);
+    }
+
+    private static List<String> values(HttpServletRequest request, String name) {
+        String[] values = request.getParameterValues(name);
+        return values == null ? List.of() : Arrays.asList(values);
     }
 
     /* ----------------------------------------------------------------- helpers */

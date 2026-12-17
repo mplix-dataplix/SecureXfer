@@ -23,12 +23,43 @@
             if (el.querySelector('.table-empty')) return;
             el.hidden = q !== '' && !el.textContent.toLowerCase().includes(q);
         });
+        bulkBoxes().forEach((box) => { if (isHidden(box)) box.checked = false; });   // never delete what you can't see
+        updateBulk();
     });
     document.addEventListener('keydown', (e) => {
         if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k') {
             const box = document.querySelector('input[data-page-filter]');
             if (box) { e.preventDefault(); box.focus(); box.select(); }
         }
+    });
+
+    /* ------------------------------------------------ multiple delete */
+    const bulkBoxes = () => Array.from(document.querySelectorAll('.bulk-check:not(:disabled)'));
+    const isHidden = (box) => box.closest('tr, .hub-card').hidden;
+
+    function updateBulk() {
+        const all = $('bulkAll');
+        if (!all) return;
+        const shown = bulkBoxes().filter((box) => !isHidden(box));
+        const count = shown.filter((box) => box.checked).length;
+        all.checked = count > 0 && count === shown.length;
+        all.indeterminate = count > 0 && count < shown.length;
+        $('bulkButton').disabled = count === 0;
+        $('bulkCount').textContent = count;
+        $('bulkSelected').textContent = count;
+    }
+
+    document.addEventListener('change', (e) => {
+        if (e.target.id === 'bulkAll') {
+            bulkBoxes().forEach((box) => { box.checked = e.target.checked && !isHidden(box); });
+        }
+        if (e.target.id === 'bulkAll' || e.target.matches('.bulk-check')) updateBulk();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-bulk-clear]')) return;
+        bulkBoxes().forEach((box) => { box.checked = false; });
+        updateBulk();
     });
 
         /* ------------------------------------------------ delete dialogs */
@@ -307,6 +338,7 @@ async function findConflicts(uploadUrl, parentKey, items) {
         const choosing = Array.from(document.querySelectorAll('form[data-upload] input[type="file"]'))
             .some((input) => input.files.length);
         if (choosing || document.activeElement?.closest('.filter-bar')) return;   // don't wipe typing
+        if (document.querySelector('.bulk-check:checked')) return;                // or a selection
         const search = document.querySelector('input[data-page-filter]');
         if (search && (search.value || document.activeElement === search)) return;   // keep the filtered view steady
         lastRefresh = Date.now();

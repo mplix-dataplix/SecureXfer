@@ -71,6 +71,8 @@
             </ol>
         </nav>
 
+        <th:block th:replace="~{fragments/dialogs :: bulkDeleteDialog(${drive}, ${current})}"></th:block>
+
         <!--/* Shared gradients for the folder and file icons below (drawn once, used by every card). */-->
         <svg class="art-defs" width="0" height="0" aria-hidden="true" focusable="false">
             <defs>
@@ -161,6 +163,11 @@
                         <tr th:each="item, st : ${pg.items}">
                             <td class="cell-name">
                                 <div class="file-name-cell" th:data-ext="${item.name.substring(item.name.lastIndexOf('.') + 1).toLowerCase()}">
+                                    <input type="checkbox" class="bulk-check" form="bulkDelete" autocomplete="off"
+                                           th:classappend="${item.system} ? 'is-hidden'" th:disabled="${item.system}"
+                                           th:name="${item.folder} ? 'folders' : 'files'"
+                                           th:value="${item.folder} ? ${item.path} : ${item.uploadId}"
+                                           th:aria-label="'Select ' + ${item.name}">
                                     <svg th:replace="~{fragments/layout :: icon(${item.folder} ? 'folder' : 'file')}"></svg>
                                     <a th:if="${item.folder}" class="name-link name-text"
                                        th:href="@{${drive}(path=${item.path})}" th:text="${item.name}">main</a>
@@ -226,6 +233,17 @@
                 </div>
             </nav>
         </details>
+
+        <!--/* Selection bar: CSS shows it only while something is ticked. Applies to the cards, or this page's rows. */-->
+        <div class="bulk-bar" role="group" aria-label="Selected items">
+            <label class="bulk-all"><input type="checkbox" id="bulkAll" autocomplete="off"> <span><strong id="bulkSelected">0</strong> selected</span></label>
+            <span class="bulk-sep" aria-hidden="true"></span>
+            <button type="button" class="bulk-action" data-bulk-clear>Cancel</button>
+            <button type="button" id="bulkButton" class="bulk-action bulk-delete" data-dialog-open="bulkDialog" disabled>
+                <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                Delete
+            </button>
+        </div>
     </div>
 </main>
 <th:block th:replace="~{fragments/dialogs :: overwriteDialog}"></th:block>

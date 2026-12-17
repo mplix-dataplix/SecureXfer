@@ -1113,3 +1113,48 @@ th[aria-sort="descending"] .sort-ico .up { fill: #d9dbe0; }
 .card-narrow .role-group { grid-column: 1 / -1; }
 .role-group .ue-protocols { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); margin-top: 0; }
 .form-group.role-group .ue-proto { margin: 0; }
+
+/* My Drive: multiple delete. Quiet checkboxes, and a dark bar (like the upload panel) once something is ticked. */
+.bulk-check, .bulk-all input {
+    appearance: none; -webkit-appearance: none; width: 1.15rem; height: 1.15rem; margin: 0; flex: none; cursor: pointer;
+    border: 1.5px solid var(--line-strong); border-radius: .35rem; background: var(--surface) center / .8rem no-repeat;
+    transition: opacity .15s, border-color .15s, background-color .15s;
+}
+.bulk-check:hover { border-color: var(--ink-3); }
+.bulk-check:checked, .bulk-all input:checked, .bulk-all input:indeterminate {
+    background-color: var(--dark); border-color: var(--dark);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6'/%3E%3C/svg%3E");
+}
+.bulk-all input { border-color: rgba(255, 255, 255, .45); background-color: transparent; }
+.bulk-all input:checked, .bulk-all input:indeterminate { background-color: #fff; border-color: #fff; }
+.bulk-all input:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2317181b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.6 9.5 3.6'/%3E%3C/svg%3E"); }
+.bulk-all input:indeterminate { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' stroke='%2317181b' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 6h6'/%3E%3C/svg%3E"); }
+.bulk-check.is-hidden { visibility: hidden; }
+
+.card-check { position: absolute; top: 1.6rem; right: 1.6rem; z-index: 1; box-shadow: 0 1px 3px rgba(16, 18, 20, .14); }
+/* With a mouse, card checkboxes stay out of the way until you point at a card or start selecting. */
+@media (hover: hover) {
+    .card-check { opacity: 0; }
+    .hub-card:hover .card-check, .hub-card:focus-within .card-check, main:has(.bulk-check:checked) .card-check { opacity: 1; }
+}
+.hub-card:has(.bulk-check:checked) { border-color: var(--dark); box-shadow: 0 0 0 1px var(--dark); }
+.data-table tbody tr:has(.bulk-check:checked) > td { background: var(--soft); }
+
+.bulk-bar {
+    display: none; position: sticky; bottom: 1.25rem; z-index: 15; width: max-content; max-width: 100%;
+    margin: 1.25rem auto 0; padding: .4rem .45rem .4rem 1.1rem; align-items: center; gap: .5rem;
+    background: var(--dark); color: #fff; border-radius: 999px; box-shadow: var(--shadow-md); font-size: .93rem;
+}
+main:has(.bulk-check:checked) .bulk-bar { display: flex; }
+.bulk-all { display: inline-flex; align-items: center; gap: .65rem; cursor: pointer; white-space: nowrap; }
+.bulk-all strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bulk-sep { width: 1px; height: 1.3rem; margin: 0 .4rem; background: rgba(255, 255, 255, .18); }
+.bulk-action {
+    display: inline-flex; align-items: center; gap: .4rem; min-height: 2.2rem; padding: 0 .95rem;
+    font: inherit; font-weight: 500; color: #fff; background: transparent; border: 0; border-radius: 999px; cursor: pointer;
+}
+.bulk-action:hover { background: rgba(255, 255, 255, .12); }
+.bulk-action:focus-visible, .bulk-all input:focus-visible { outline-color: #fff; }
+.bulk-delete { background: #fff; color: var(--danger); }
+.bulk-delete:hover { background: var(--danger-bg); }
+.bulk-delete .ico { width: 1rem; height: 1rem; }

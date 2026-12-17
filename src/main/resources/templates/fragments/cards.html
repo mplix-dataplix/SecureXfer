@@ -7,6 +7,12 @@
                      th:fragment="card(item, dialogId, details)"
                      th:classappend="${item.folder} ? 'is-folder' : 'is-file'"
                      th:data-ext="${item.folder} ? '' : ${item.name.substring(item.name.lastIndexOf('.') + 1).toLowerCase()}">
+                <!--/* Ticked items are sent with the bulkDelete form (see drive.html). */-->
+                <input type="checkbox" class="bulk-check card-check" form="bulkDelete" autocomplete="off"
+                       th:unless="${item.system}"
+                       th:name="${item.folder} ? 'folders' : 'files'"
+                       th:value="${item.folder} ? ${item.path} : ${item.uploadId}"
+                       th:aria-label="'Select ' + ${item.name}">
                 <a th:if="${item.folder}" class="hub-link" th:href="@{${drive}(path=${item.path})}" th:title="${item.name}">
                     <span class="hub-chip">
                         <span class="art art-folder" aria-hidden="true">

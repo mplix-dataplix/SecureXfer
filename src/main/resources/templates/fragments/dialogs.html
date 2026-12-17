@@ -61,45 +61,25 @@
     </form>
 </dialog>
 
+<!--/* Confirmation for "Delete selected". The checkboxes elsewhere on the page join this form by its id. */-->
+<dialog th:fragment="bulkDeleteDialog(drive, current)" id="bulkDialog" class="dialog dialog-confirm"
+        aria-labelledby="bulkTitle" aria-describedby="bulkText">
+    <form id="bulkDelete" data-soft class="dialog-body" method="post" th:action="@{${drive + '/delete-selected'}}">
+        <input type="hidden" name="path" th:value="${current}">
+        <span class="dialog-badge" aria-hidden="true"><svg th:replace="~{fragments/layout :: icon('trash')}"></svg></span>
+        <h3 class="dialog-title" id="bulkTitle">Delete <span id="bulkCount">0</span> selected?</h3>
+        <p class="dialog-text" id="bulkText">
+            Selected files and folders will be deleted.
+        </p>
+        <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+            <button type="submit" class="btn btn-danger">
+                <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                Delete
+            </button>
+        </div>
+    </form>
+</dialog>
+
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
