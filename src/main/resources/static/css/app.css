@@ -616,7 +616,7 @@ input[type="file"]::file-selector-button:hover { background: var(--soft-2); }
 
 .breadcrumb { max-width: 100%; margin-bottom: 1.4rem; }
 .breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; list-style: none; color: var(--ink-3); font-size: .92rem; }
-.breadcrumb li + li::before { content: "/"; margin-right: .45rem; color: var(--line-strong); }
+.breadcrumb li + li::before { content: "/"; margin-right: .45rem; color: var(--ink-2); font-weight: 600; }
 .breadcrumb a { color: var(--ink-2); font-weight: 500; text-decoration: none; }
 .breadcrumb a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .breadcrumb [aria-current="page"] { color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }

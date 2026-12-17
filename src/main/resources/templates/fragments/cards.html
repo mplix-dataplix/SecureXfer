@@ -59,7 +59,7 @@
                     <a th:if="${item.folder}" data-hard class="icon-action"
                        th:href="@{${drive + '/download-folder'}(path=${item.path})}"
                        th:title="'Download ' + ${item.name} + ' as zip'" th:aria-label="'Download ' + ${item.name} + ' as zip'">
-                        <svg th:replace="~{fragments/layout :: icon('archive')}"></svg>
+                        <svg th:replace="~{fragments/layout :: icon('download')}"></svg>
                     </a>
                     <a class="icon-action"
                        th:href="${item.folder} ? @{${drive + '/share'}(folder=${item.path}, path=${current})} : @{${drive + '/share'}(file=${item.uploadId}, path=${current})}"
