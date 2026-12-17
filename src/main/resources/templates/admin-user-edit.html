@@ -22,7 +22,8 @@
 
             <section class="card">
                 <h2 class="ue-title">Account</h2>
-                <p class="hint">Changing the username or role signs this person out.</p>
+                <p class="hint" th:unless="${target.username == username}">Changing the username or role signs this person out.</p>
+                <p class="hint" th:if="${target.username == username}">Changing your username signs you out. You can't change your own roles.</p>
                 <div class="ue-grid">
                     <div class="form-group">
                         <label for="username">Username</label>
@@ -35,7 +36,8 @@
                             <label class="ue-proto" th:each="r : ${roleOptions}">
                                 <input type="checkbox"
                                     th:field="*{roles}"
-                                    th:value="${r.name}">
+                                    th:value="${r.name}"
+                                    th:disabled="${target.username == username}">
                                 <span class="ue-proto-body">
                                     <strong th:text="${r.name}">USER</strong>
                                 </span>

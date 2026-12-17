@@ -225,10 +225,8 @@ public class UserService implements UserDetailsService {
         return null;
     }
 
-    /** Change another account's username and role. Returns an error message, or null on success. */
-    private String updateAccount(String adminUserId, String targetUserId, String username, List<String> roleNames) {
-        if (targetUserId.equals(adminUserId))
-            return "You can't edit your own account here.";
+    /** Change an account's username and roles. Returns an error message, or null on success. */
+    private String updateAccount(String targetUserId, String username, List<String> roleNames) {
         User target = userDAO.findById(targetUserId);
         if (target == null)
             return "That account no longer exists.";
@@ -316,8 +314,6 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
     User target = userDAO.findById(targetUserId);
     if (target == null)
         return "That account no longer exists.";
-    if (targetUserId.equals(adminUserId))
-        return "You can't edit your own account here.";
 
     List<String> protocols;
     List<String> allowed;
@@ -344,7 +340,13 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
         return invalid.getMessage();
     }
 
-    String error = updateAccount(adminUserId, targetUserId, form.getUsername(), form.getRoles());
+    if (targetUserId.equals(adminUserId)) {
+        form.setRoles(new ArrayList<>(target.getRoles()));   // your own roles are fixed, whatever was sent
+        if (!protocols.contains(HTTP))
+            return "You can't turn off HTTP for your own account.";
+    }
+
+    String error = updateAccount(targetUserId, form.getUsername(), form.getRoles());
     if (error != null)
         return error;
 

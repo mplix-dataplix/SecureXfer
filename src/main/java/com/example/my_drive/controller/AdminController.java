@@ -119,17 +119,16 @@ public class AdminController {
         return backToUsers(redirect, error, "Deleted " + (target == null ? "account" : target.getUsername()) + ".");
     }
 
+    /** Admins can edit any account, including their own. */
     @GetMapping("/accounts/users/{id}/edit")
-    public String editPage(Authentication authentication, @PathVariable String id,
-                       Model model, RedirectAttributes redirect) {
-    User target = userService.findById(id);
-    if (target == null || target.getUserId().equals(currentUserId(authentication))) {
-        return backToUsers(redirect, target == null ? "That account no longer exists."
-                : "Use Profile management for your own account.", null);
+    public String editPage(@PathVariable String id, Model model, RedirectAttributes redirect) {
+        User target = userService.findById(id);
+        if (target == null) {
+            return backToUsers(redirect, "That account no longer exists.", null);
+        }
+        showEditForm(model, target, userService.settingsFor(target), null);
+        return "admin-user-edit";
     }
-    showEditForm(model, target, userService.settingsFor(target), null);
-    return "admin-user-edit";
-}
 
     @PostMapping("/accounts/users/{id}/edit")
     public String edit(Authentication authentication, @PathVariable String id,

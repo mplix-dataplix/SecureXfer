@@ -34,12 +34,14 @@
                             </td>
                             <td class="meta" data-label="Created" th:text="${row.createdText}">03 Dec 2026, 10:15</td>
                             <td class="cell-actions">
-                                <div class="row-actions" th:unless="${row.self}">
+                                <div class="row-actions">
                                     <a class="icon-action toggle" th:href="@{|/admin/accounts/users/${row.id}/edit|}"
                                        th:title="'Edit ' + ${row.username}" th:aria-label="'Edit ' + ${row.username}">
                                         <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
                                     </a>
 
+                                    <!--/* Your own row offers Edit only: you can't lock or delete yourself. */-->
+                                    <th:block th:unless="${row.self}">
                                     <form th:action="@{|/admin/accounts/users/${row.id}/${row.locked ? 'unlock' : 'lock'}|}" method="post">
                                         <button type="submit" class="icon-action toggle" th:classappend="${row.locked} ? 'is-on'"
                                                 th:title="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}"
@@ -67,6 +69,7 @@
                                             </div>
                                         </form>
                                     </dialog>
+                                    </th:block>
                                 </div>
                             </td>
                         </tr>
