@@ -10,8 +10,6 @@ import java.util.List;
 @Repository
 public class RoleDAO {
 
-    /** The role given to people who register themselves. */
-    public static final String DEFAULT_ROLE = "USER";
 
     private static final RowMapper<Role> ROLE_MAPPER = (rs, rowNum) ->
             new Role(rs.getLong("role_id"), rs.getString("name"));

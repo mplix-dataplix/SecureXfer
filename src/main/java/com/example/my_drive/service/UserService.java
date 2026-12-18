@@ -54,10 +54,7 @@ public class UserService implements UserDetailsService {
         this.sessionRegistry=sessionRegistry;
     }
 
-    public String register(String username,String password,String confirmPassword) 
-    {
-        return createAccount(username,password,confirmPassword,Set.of(RoleDAO.DEFAULT_ROLE));
-    }
+
 
     public String createAccountAsAdmin(String username,String password,String confirmPassword,List<String> roleNames)
     {
