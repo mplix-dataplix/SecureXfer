@@ -57,7 +57,6 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/login", 
-                    "/register",
                      "/css/**", 
                      "/js/**", 
                      "/img/**",
@@ -119,17 +118,15 @@ public class SecurityConfig {
     }
 
   
-    private void accessDenied(HttpServletRequest request, HttpServletResponse response,AccessDeniedException ex) throws IOException {
-        if (!(ex instanceof CsrfException)) 
-            {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+    private void accessDenied(HttpServletRequest request, HttpServletResponse response,
+                            AccessDeniedException ex) throws IOException {
+        if (ex instanceof CsrfException) {
+            response.sendRedirect(request.getContextPath() + "/login?expired");
             return;
         }
-         
-            String page= "/register".equals(request.getServletPath()) ? "/register" : "/login";
-            response.sendRedirect(request.getContextPath() +page+ "?expired");
-        }
-    
+        response.sendError(HttpServletResponse.SC_FORBIDDEN);
+    }
+        
 
     
 }
