@@ -84,6 +84,9 @@ public class DriveController {
         }
 
         DriveView view = fileService.getView(userId, shown);
+        if (from != null && to != null && from.isAfter(to)) {   // typed backwards: swap
+            LocalDate t = from; from = to; to = t;
+        }
         DriveFilter filter = new DriveFilter(q, type, within, from, to);
         HistoryPage<DriveItem> pg = pageOf(new DriveSort(sort, dir).apply(filter.apply(view.getItems())), page, size);
         long folderCount = view.getItems().stream().filter(DriveItem::isFolder).count();
