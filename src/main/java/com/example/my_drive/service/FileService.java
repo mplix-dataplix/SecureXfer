@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -40,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -1003,11 +1003,6 @@ public class FileService {
         return path;
     }
 
-    /**
-     * Applies the account's own rules (users table): minimum and maximum size, blocked extensions and,
-     * when the list is not empty, the only extensions allowed. Blocked wins over allowed.
-     * The message starts with the problem, without the file name: callers add the name where needed.
-     */
     private static void enforceLimits(User user, String fileName, long size) {
         if (user == null) return;
         if (size < user.getMinSize()) {
@@ -1016,20 +1011,42 @@ public class FileService {
         if (size > user.getMaxSize()) {
             throw new IllegalArgumentException("File is too large (maximum " + humanSize(user.getMaxSize()) + ").");
         }
-        int dot = fileName.lastIndexOf('.');
-        String ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+        String name = fileName.toLowerCase(Locale.ROOT);
+        int dot = name.lastIndexOf('.');
+        String ext = dot > 0 ? name.substring(dot + 1) : "";
 
-        Set<String> blocked = parseExtensions(user.getBlockedExtensions());
-        if (!ext.isEmpty() && blocked.contains(ext)) {
-            throw new IllegalArgumentException("." + ext + " files are not allowed.");
+        for (String rule : parseExtensions(user.getBlockedExtensions())) {      // blocked wins over allowed
+            if (ruleMatches(rule, name, ext)) {
+                throw new IllegalArgumentException(isPlainExtension(rule)
+                        ? "." + rule + " files are not allowed."
+                        : "Files named " + rule + " are not allowed.");
+            }
         }
         Set<String> allowed = parseExtensions(user.getAllowedExtensions());
-        if (!allowed.isEmpty() && !allowed.contains(ext)) {
-            String list = allowed.stream().map(e -> "." + e).collect(Collectors.joining(", "));
+        if (!allowed.isEmpty() && allowed.stream().noneMatch(r -> ruleMatches(r, name, ext))) {
+            String list = allowed.stream().map(r -> isPlainExtension(r) ? "." + r : r)
+                    .collect(Collectors.joining(", "));
             throw new IllegalArgumentException("Only " + list + " files are allowed.");
         }
     }
 
+    /** "pdf" is an extension; anything with *, ? or a dot is matched against the whole file name. */
+    private static boolean isPlainExtension(String rule) {
+        return rule.indexOf('*') < 0 && rule.indexOf('?') < 0 && rule.indexOf('.') < 0;
+    }
+
+    private static boolean ruleMatches(String rule, String lowerName, String ext) {
+        if (isPlainExtension(rule)) return rule.equals(ext);
+        StringBuilder regex = new StringBuilder();
+        for (char c : rule.toCharArray()) {
+            switch (c) {
+                case '*' -> regex.append(".*");
+                case '?' -> regex.append('.');
+                default  -> regex.append(Pattern.quote(String.valueOf(c)));
+            }
+        }
+        return lowerName.matches(regex.toString());
+    }
     /** "PDF, .png;jpg" becomes {jpg, pdf, png}: lower case, no dots, no blanks. */
     private static Set<String> parseExtensions(String list) {
         Set<String> result = new TreeSet<>();

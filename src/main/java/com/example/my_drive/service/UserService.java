@@ -38,6 +38,8 @@ public class UserService implements UserDetailsService {
     private static final Pattern EXTENSION = Pattern.compile("[a-z0-9]{1,15}");
     private static final Pattern SIZE_NUMBER = Pattern.compile("\\d{1,15}(\\.\\d{1,6})?");
     private static final String HTTP = "HTTP";
+    private static final Pattern NAME_RULE = Pattern.compile("[a-z0-9._\\-*?]{1,100}");
+
 
     private final UserDAO userDAO;
     private final RoleDAO roleDAO;
@@ -374,19 +376,24 @@ private static List<String> cleanProtocols(List<String> chosen) {
 private static List<String> cleanExtensions(String raw) {
     LinkedHashSet<String> result = new LinkedHashSet<>();
     for (String part : (raw == null ? "" : raw).split("[,;\\s]+")) {
-        String ext = part.trim().toLowerCase(Locale.ROOT).replaceFirst("^\\*?\\.?", "");
-        if (ext.isEmpty())
+        String rule = part.trim().toLowerCase(Locale.ROOT);
+        if (rule.isEmpty())
             continue;
-        if (!EXTENSION.matcher(ext).matches())
+        String bare = rule.replaceFirst("^\\*?\\.?", "");
+        if (EXTENSION.matcher(bare).matches()) {
+            rule = bare;                                   // pdf, .pdf and *.pdf all mean "pdf"
+        } else if (NAME_RULE.matcher(rule).matches() && rule.matches(".*[a-z0-9].*")) {
+            rule = rule.replaceAll("\\*{2,}", "*");        // a pattern such as a*.pdf
+        } else {
             throw new IllegalArgumentException("\"" + (part.length() > 20 ? part.substring(0, 20) + "…" : part)
-                    + "\" is not a valid extension. Use letters and numbers only, like pdf or docx.");
-        result.add(ext);
+                    + "\" is not a valid rule. Use letters, numbers, * and ?, like pdf or a*.pdf.");
+        }
+        result.add(rule);
     }
     if (result.size() > 100)
         throw new IllegalArgumentException("Too many extensions in one list.");
     return new ArrayList<>(result);
 }
-
     private static long parseSize(String value, String unit, String label) {
         long factor = switch (unit == null ? "" : unit.trim().toUpperCase(Locale.ROOT)) {
             case "B" -> 1L;
