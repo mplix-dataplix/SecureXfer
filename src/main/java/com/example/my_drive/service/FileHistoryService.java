@@ -74,6 +74,10 @@ public class FileHistoryService {
     private static HistoryFilter filter(String username, LocalDate from, LocalDate to, String person,
                                         String within, String status, List<LocalDateTime> stamps,
                                         String sort, String dir) {
+
+        if (from != null && to != null && from.isAfter(to)) {   // typed backwards: swap
+            LocalDate t = from; from = to; to = t;
+        }               
         LocalDateTime lower = from == null ? null : from.atStartOfDay();
         LocalDateTime since = since(within);
         if (since != null && (lower == null || since.isAfter(lower))) lower = since;

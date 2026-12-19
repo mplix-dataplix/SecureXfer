@@ -43,6 +43,9 @@ public class UploadHistoryController {
                           @RequestParam(defaultValue = "1") int page,
                           @RequestParam(defaultValue = "5") int size) {
 
+        if (from != null && to != null && from.isAfter(to)) {
+            LocalDate t = from; from = to; to = t;
+        }
         // scope = null means "all users"
         HistoryPage<FileHistoryItem> result = historyService.getPage(
                 null, from, to, person, within, status, sort, dir, page, size);

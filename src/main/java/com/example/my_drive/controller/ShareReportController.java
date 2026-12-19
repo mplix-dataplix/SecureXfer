@@ -36,6 +36,10 @@ public class ShareReportController {
                          @RequestParam(required = false) String dir,
                          @RequestParam(defaultValue = "1") int page,
                          @RequestParam(defaultValue = "5") int size) {
+        if (from != null && to != null && from.isAfter(to)) {
+            LocalDate t = from; from = to; to = t;
+        }
+
         HistoryPage<ShareItem> result = shareService.getReportPage(from, to, person, within, sort, dir, page, size);
         model.addAttribute("shares", result.getItems());
         model.addAttribute("pg", result);
@@ -58,6 +62,9 @@ public class ShareReportController {
                          @RequestParam(required = false) List<String> ids,
                          @RequestParam(required = false) String sort,
                          @RequestParam(required = false) String dir) {
+        if (from != null && to != null && from.isAfter(to)) {
+            LocalDate t = from; from = to; to = t;
+        }
         return CsvExport.download("share-reports",
                 shareService.getReportForExport(from, to, person, within, ids, sort, dir));
     }
