@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Edit role')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('roles')}"></th:block>
+<main class="content">
+    <div class="container">
+        <a class="ue-back" th:href="@{/admin/roles}">&larr; Back to roles</a>
+
+        <section class="card ue-hero">
+            <span class="ue-avatar" aria-hidden="true"
+                  th:text="${#strings.toUpperCase(#strings.substring(roleName, 0, 1))}">S</span>
+            <div>
+                <h1 class="page-title ue-name" th:text="${roleName}">SUPERVISOR</h1>
+                <span th:if="${builtIn}" class="badge">Built-in</span>
+            </div>
+        </section>
+
+        <form class="ue-form" method="post" th:action="@{|/admin/roles/${roleName}|}">
+            <section class="card">
+                <h2 class="ue-title">Permissions for the role</h2>
+                <p class="hint">Every role can use the dashboard, My Drive and Profile.</p>
+                <p class="hint" th:if="${superRole}">Manage roles always stays on for this role, so you can never lock yourself out of this page.</p>
+               
+                <div class="ue-protocols" role="group" aria-label="Permissions">
+                    <label class="ue-proto" th:each="p : ${permissionOptions}">
+                        <input type="checkbox" name="permissions"
+                               th:value="${p.name()}"
+                               th:checked="${chosen.contains(p.name()) or (superRole and p.name() == 'MANAGE_ROLES')}"
+                               th:disabled="${!editable or !mine.contains(p.name()) or (superRole and p.name() == 'MANAGE_ROLES')}">
+                        <span class="ue-proto-body">
+                            <strong th:text="${p.label}">Upload history</strong>
+                            <small th:text="${p.description}">See the upload history of every user.</small>
+                        </span>
+                    </label>
+                </div>
+            </section>
+
+            <div class="ue-actions">
+                <a class="btn btn-ghost" th:href="@{/admin/roles}">Cancel</a>
+                <button type="submit" class="btn btn-primary" th:if="${editable}">Save changes</button>
+            </div>
+        </form>
+    </div>
+</main>
+</body>
+</html>

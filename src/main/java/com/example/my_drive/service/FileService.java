@@ -7,6 +7,7 @@ import com.example.my_drive.model.DriveItem;
 import com.example.my_drive.model.DriveView;
 import com.example.my_drive.model.FileUpload;
 import com.example.my_drive.model.Stamp;
+import com.example.my_drive.model.Permission;
 import com.example.my_drive.model.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -39,7 +41,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -168,8 +169,9 @@ public class FileService {
         if (user == null) return;
         try {
             Path root = userRoot(user.getUsername());
-            ensureUserFolders(user.getUsername(), user.isAdmin());
-            if (!user.isAdmin()) removeAutoFolder(user.getUsername(), root);
+            boolean auto = user.can(Permission.USE_AUTO_FOLDER);
+            ensureUserFolders(user.getUsername(), auto);
+            if (!auto) removeAutoFolder(user.getUsername(), root);
 
             String in = root.resolve(inDirName).toString();
             String out = root.resolve(outDirName).toString();
@@ -202,9 +204,10 @@ public class FileService {
         }
     }
 
-    private boolean isAdmin(String userId) {
+    /** The auto folder belongs to roles that have the USE_AUTO_FOLDER permission. */
+    private boolean hasAutoFolder(String userId) {
         User user = userDAO.findById(userId);
-        return user != null && user.isAdmin();
+        return user != null && user.can(Permission.USE_AUTO_FOLDER);
     }
 
     /**
@@ -225,7 +228,7 @@ public class FileService {
                 fileDAO.rewritePathPrefix(oldPrefix, newPrefix);
                 shareDAO.rewritePathPrefix(oldPrefix, newPrefix);
             }
-            ensureUserFolders(newName, isAdmin(userId));
+            ensureUserFolders(newName, hasAutoFolder(userId));
             return null;
         } catch (IOException | RuntimeException e) {
             log.error("Could not rename the storage folder {} to {}", oldName, newName, e);
@@ -456,7 +459,7 @@ public class FileService {
     private String uploadTarget(String userId, String parentKey) {
         String key = cleanKey(parentKey);
         if (key.isEmpty()) return "";
-        if (firstSegment(key).equals(autoDirName) && !isAdmin(userId)) throw new IllegalArgumentException("Folder not found.");
+        if (firstSegment(key).equals(autoDirName) && !hasAutoFolder(userId)) throw new IllegalArgumentException("Folder not found.");
         if (!isArea(key) && !Files.isDirectory(userRootFor(userId).resolve(key).normalize())) {
             throw new IllegalArgumentException("Folder not found.");
         }
@@ -682,7 +685,7 @@ public class FileService {
     public String nearestExistingPath(String userId, String path) {
         String key = cleanKey(path);
         if (key.isEmpty()) return "";
-        if (firstSegment(key).equals(autoDirName) && !isAdmin(userId)) return "";     // auto belongs to admins
+        if (firstSegment(key).equals(autoDirName) && !hasAutoFolder(userId)) return "";     // auto belongs to admins
         User user = userDAO.findById(userId);
         Path root = user == null ? null : rootOrNull(user.getUsername());
         if (root == null) return "";
@@ -732,7 +735,7 @@ public class FileService {
         if (here.isEmpty()) {
             pinned.add(systemFolder(inDirName, inCount));
             pinned.add(systemFolder(outDirName, outCount));
-            if (isAdmin(userId)) pinned.add(systemFolder(autoDirName, autoCount));
+            if (hasAutoFolder(userId)) pinned.add(systemFolder(autoDirName, autoCount));
         }
         List<DriveItem> rest = new ArrayList<>(files);
         subfolders.forEach((child, list) -> rest.add(folderItem(child, join(here, child), list)));
@@ -786,7 +789,7 @@ public class FileService {
         for (String area : List.of(inDirName, outDirName, autoDirName)) {
             DriveItem item = areas.get(area);
             // Always listed, even when empty; auto only for admins.
-            if (item == null && (!area.equals(autoDirName) || isAdmin(userId))) item = systemFolder(area, 0);
+            if (item == null && (!area.equals(autoDirName) || hasAutoFolder(userId))) item = systemFolder(area, 0);
             if (item != null) recent.add(item);
         }
         return recent;
@@ -1011,42 +1014,20 @@ public class FileService {
         if (size > user.getMaxSize()) {
             throw new IllegalArgumentException("File is too large (maximum " + humanSize(user.getMaxSize()) + ").");
         }
-        String name = fileName.toLowerCase(Locale.ROOT);
-        int dot = name.lastIndexOf('.');
-        String ext = dot > 0 ? name.substring(dot + 1) : "";
+        int dot = fileName.lastIndexOf('.');
+        String ext = dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
 
-        for (String rule : parseExtensions(user.getBlockedExtensions())) {      // blocked wins over allowed
-            if (ruleMatches(rule, name, ext)) {
-                throw new IllegalArgumentException(isPlainExtension(rule)
-                        ? "." + rule + " files are not allowed."
-                        : "Files named " + rule + " are not allowed.");
-            }
+        Set<String> blocked = parseExtensions(user.getBlockedExtensions());
+        if (!ext.isEmpty() && blocked.contains(ext)) {
+            throw new IllegalArgumentException("." + ext + " files are not allowed.");
         }
         Set<String> allowed = parseExtensions(user.getAllowedExtensions());
-        if (!allowed.isEmpty() && allowed.stream().noneMatch(r -> ruleMatches(r, name, ext))) {
-            String list = allowed.stream().map(r -> isPlainExtension(r) ? "." + r : r)
-                    .collect(Collectors.joining(", "));
+        if (!allowed.isEmpty() && !allowed.contains(ext)) {
+            String list = allowed.stream().map(e -> "." + e).collect(Collectors.joining(", "));
             throw new IllegalArgumentException("Only " + list + " files are allowed.");
         }
     }
 
-    /** "pdf" is an extension; anything with *, ? or a dot is matched against the whole file name. */
-    private static boolean isPlainExtension(String rule) {
-        return rule.indexOf('*') < 0 && rule.indexOf('?') < 0 && rule.indexOf('.') < 0;
-    }
-
-    private static boolean ruleMatches(String rule, String lowerName, String ext) {
-        if (isPlainExtension(rule)) return rule.equals(ext);
-        StringBuilder regex = new StringBuilder();
-        for (char c : rule.toCharArray()) {
-            switch (c) {
-                case '*' -> regex.append(".*");
-                case '?' -> regex.append('.');
-                default  -> regex.append(Pattern.quote(String.valueOf(c)));
-            }
-        }
-        return lowerName.matches(regex.toString());
-    }
     /** "PDF, .png;jpg" becomes {jpg, pdf, png}: lower case, no dots, no blanks. */
     private static Set<String> parseExtensions(String list) {
         Set<String> result = new TreeSet<>();

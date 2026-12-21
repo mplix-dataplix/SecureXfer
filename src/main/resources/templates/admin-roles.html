@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Roles')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('roles')}"></th:block>
+<main class="content">
+    <div class="container">
+        <h1 class="page-title">Roles</h1>
+
+        <section class="card card-narrow">
+            <div class="card-title">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
+                <h2>New role</h2>
+            </div>
+            <p>Every role can use the dashboard, My Drive and Profile. You choose what else a new role can do on the next page.</p>
+
+            <form th:action="@{/admin/roles}" method="post">
+                <div class="form-group">
+                    <label for="name">Role name</label>
+                    <input id="name" class="form-control" type="text" name="name" th:value="${formName}"
+                           required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
+                    <p class="hint">2-20 characters: letters, numbers and underscores</p>
+                </div>
+                <button type="submit" class="btn btn-primary">Create role</button>
+            </form>
+        </section>
+
+        <section class="card">
+            <div class="table-wrap">
+                <table class="data-table roles-table">
+                    <thead>
+                        <tr>
+                            <th>Role</th>
+                            <th>Permissions</th>
+                            <th>Accounts</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="row, st : ${rows}">
+                            <td class="cell-name">
+                                <div class="file-name-cell">
+                                    <span class="name-text" th:text="${row.name}">SUPERVISOR</span>
+                                    <span th:if="${row.builtIn}" class="badge">Built-in</span>
+                                </div>
+                            </td>
+                            <td data-label="Can also do">
+                                <div class="badge-list">
+                                    <span th:each="p : ${row.permissions}" class="badge" th:text="${p.label}">Upload history</span>
+                                    <span th:if="${#lists.isEmpty(row.permissions)}" class="meta">Common pages only</span>
+                                </div>
+                            </td>
+                            <td data-label="Accounts" th:text="${row.users}">0</td>
+                            <td class="cell-actions">
+                                <div class="row-actions">
+                                    <a class="icon-action toggle" th:href="@{|/admin/roles/${row.name}|}"
+                                       th:title="'Edit ' + ${row.name}" th:aria-label="'Edit ' + ${row.name}">
+                                        <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
+                                    </a>
+
+                                    <!--/* Built-in roles, and roles that people still hold, can't be deleted. */-->
+                                    <th:block th:if="${row.deletable}">
+                                        <button type="button" class="icon-action danger"
+                                                command="show-modal" th:attr="commandfor=|del-${st.index}|"
+                                                th:title="'Delete ' + ${row.name}" th:aria-label="'Delete ' + ${row.name}">
+                                            <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                                        </button>
+
+                                        <dialog class="dialog" closedby="any" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
+                                            <form class="dialog-body" method="post" th:action="@{|/admin/roles/${row.name}/delete|}">
+                                                <h3 class="dialog-title" th:id="|del-${st.index}-title|">Delete this role?</h3>
+                                                <p class="dialog-text">
+                                                    <strong class="dialog-name" th:text="${row.name}">SUPERVISOR</strong>
+                                                    will be removed. No account has it. This can't be undone.
+                                                </p>
+                                                <div class="form-actions">
+                                                    <button type="button" class="btn btn-ghost" command="close" th:attr="commandfor=|del-${st.index}|" autofocus>Cancel</button>
+                                                    <button type="submit" class="btn btn-danger">Delete</button>
+                                                </div>
+                                            </form>
+                                        </dialog>
+                                    </th:block>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(rows)}">
+                            <td colspan="4" class="table-empty">There are no roles yet.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 package com.example.my_drive.config;
 
-import com.example.my_drive.model.Role;
+import com.example.my_drive.model.Permission;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,7 +62,13 @@ public class SecurityConfig {
                      "/img/**",
                      "/error"
                      ).permitAll()
-                .requestMatchers("/admin/**").hasAuthority(Role.ADMIN_ACCESS)
+                // Each admin page needs its own permission. The most specific rule comes first.
+                .requestMatchers("/admin/accounts/reset-password/**").hasAuthority(Permission.RESET_PASSWORDS.name())
+                .requestMatchers("/admin/accounts/**").hasAuthority(Permission.MANAGE_USERS.name())
+                .requestMatchers("/admin/uploads/**").hasAuthority(Permission.VIEW_UPLOAD_HISTORY.name())
+                .requestMatchers("/admin/share-reports/**").hasAuthority(Permission.VIEW_SHARE_REPORTS.name())
+                .requestMatchers("/admin/roles/**").hasAuthority(Permission.MANAGE_ROLES.name())
+                .requestMatchers("/admin/**").denyAll()      // any admin page without a rule above stays closed
                 .anyRequest().authenticated())
 
             .formLogin(form -> form
@@ -118,15 +124,12 @@ public class SecurityConfig {
     }
 
   
-    private void accessDenied(HttpServletRequest request, HttpServletResponse response,
-                            AccessDeniedException ex) throws IOException {
-        if (ex instanceof CsrfException) {
-            response.sendRedirect(request.getContextPath() + "/login?expired");
-            return;
-        }
+private void accessDenied(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex) throws IOException {
+    if (!(ex instanceof CsrfException)) {
         response.sendError(HttpServletResponse.SC_FORBIDDEN);
+        return;
     }
-        
-
+    response.sendRedirect(request.getContextPath() + "/login?expired");
+}
     
 }

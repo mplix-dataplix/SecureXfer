@@ -1158,3 +1158,7 @@ main:has(.bulk-check:checked) .bulk-bar { display: flex; }
 .bulk-delete { background: #fff; color: var(--danger); }
 .bulk-delete:hover { background: var(--danger-bg); }
 .bulk-delete .ico { width: 1rem; height: 1rem; }
+/* Roles table: permission badges wrap, role names stay on one line. */
+.badge-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+.roles-table .name-text { white-space: nowrap; }
+@container (max-width: 47.99rem) { .roles-table .badge-list { justify-content: flex-end; } }

@@ -2,6 +2,7 @@ package com.example.my_drive.service;
 
 import com.example.my_drive.dao.RoleDAO;
 import com.example.my_drive.dao.UserDAO;
+import com.example.my_drive.model.Permission;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserOption;
 import com.example.my_drive.model.UserRow;
@@ -21,9 +22,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -38,8 +42,8 @@ public class UserService implements UserDetailsService {
     private static final Pattern EXTENSION = Pattern.compile("[a-z0-9]{1,15}");
     private static final Pattern SIZE_NUMBER = Pattern.compile("\\d{1,15}(\\.\\d{1,6})?");
     private static final String HTTP = "HTTP";
-    private static final Pattern NAME_RULE = Pattern.compile("[a-z0-9._\\-*?]{1,100}");
-
+    private static final String NOT_ALLOWED = "You can't manage an account that has more access than your own.";
+    private static final String ROLE_TOO_HIGH = "You can't give a role that allows more than your own access does.";
 
     private final UserDAO userDAO;
     private final RoleDAO roleDAO;
@@ -58,12 +62,16 @@ public class UserService implements UserDetailsService {
 
 
 
-    public String createAccountAsAdmin(String username,String password,String confirmPassword,List<String> roleNames)
+    public String createAccountAsAdmin(String adminUserId,String username,String password,String confirmPassword,List<String> roleNames)
     {
         Set<String> roles=validRoles(roleNames);
         if(roles==null)
         {
             return "Choose at least one valid role";
+        }
+        if(!assignableRoleNames(adminUserId).containsAll(roles))
+        {
+            return ROLE_TOO_HIGH;
         }
         return createAccount(username,password,confirmPassword,roles);
     }
@@ -100,7 +108,7 @@ public class UserService implements UserDetailsService {
             String[] dirs=fileService.accountPaths(name);     // full paths of in and out
             userDAO.save(new User(null, name, passwordEncoder.encode(password),
                     roles, dirs[0], dirs[1]));
-            fileService.ensureUserFolders(name,roles.stream().anyMatch(Role::isAdminRole));   // in and out; auto for admins only
+            fileService.ensureUserFolders(name,permissionsOf(roles).contains(Permission.USE_AUTO_FOLDER));   // in and out; auto only if a role allows it
             return null;
         } 
         catch (DataIntegrityViolationException duplicate) 
@@ -149,16 +157,48 @@ public class UserService implements UserDetailsService {
     }
 
 
-    /** ROLE_<name> for each role, plus ADMIN_ACCESS for admin roles. */
+    /** ROLE_<name> for each role, plus one authority for every permission the roles allow. */
     private static String[] authoritiesOf(User user) {
         List<String> authorities = new ArrayList<>();
         user.getRoles().forEach(role -> authorities.add("ROLE_" + role));
-        if (user.isAdmin()) authorities.add(Role.ADMIN_ACCESS);
+        user.getPermissions().forEach(permission -> authorities.add(permission.name()));
         return authorities.toArray(String[]::new);
     }
 
     public List<Role> roles() {
         return roleDAO.findAll();
+    }
+
+    /** Everything the given roles allow together. */
+    public Set<Permission> permissionsOf(Collection<String> roleNames) {
+        Map<String, Set<Permission>> all = roleDAO.permissionsByRole();
+        Set<Permission> result = EnumSet.noneOf(Permission.class);
+        for (String name : roleNames) {
+            result.addAll(all.getOrDefault(name, Set.of()));
+        }
+        return result;
+    }
+
+    /** The roles this admin may give out: the ones that allow nothing the admin can't do already. */
+    public Set<String> assignableRoleNames(String adminUserId) {
+        Set<String> names = new LinkedHashSet<>();
+        User admin = userDAO.findById(adminUserId);
+        if (admin == null) return names;
+        roleDAO.permissionsByRole().forEach((name, permissions) -> {
+            if (admin.getPermissions().containsAll(permissions)) names.add(name);
+        });
+        return names;
+    }
+
+    /** An admin may only manage accounts whose access is no bigger than their own. */
+    public boolean canManage(String adminUserId, String targetUserId) {
+        User target = userDAO.findById(targetUserId);
+        return target != null && canManage(adminUserId, target);
+    }
+
+    private boolean canManage(String adminUserId, User target) {
+        User admin = userDAO.findById(adminUserId);
+        return admin != null && admin.getPermissions().containsAll(target.getPermissions());
     }
 
     private static String normalize(String username) {
@@ -190,6 +230,8 @@ public class UserService implements UserDetailsService {
         User target = userDAO.findById(targetUserId);
         if (target == null)
             return "Choose a person.";
+        if (!canManage(adminUserId, target))
+            return NOT_ALLOWED;
 
         String error = validatePassword(target.getUsername(), newPassword, confirmPassword);
         if (error != null)
@@ -217,6 +259,8 @@ public class UserService implements UserDetailsService {
         User target = userDAO.findById(targetUserId);
         if (target == null)
             return "That account no longer exists.";
+        if (!canManage(adminUserId, target))
+            return NOT_ALLOWED;
 
         userDAO.setEnabled(targetUserId, !locked);
         if (locked)
@@ -266,6 +310,8 @@ public class UserService implements UserDetailsService {
         User target = userDAO.findById(targetUserId);
         if (target == null)
             return "That account no longer exists.";
+        if (!canManage(adminUserId, target))
+            return NOT_ALLOWED;
 
         endSessions(target.getUsername());
         userDAO.delete(targetUserId);               // file and share rows go with it (ON DELETE CASCADE)
@@ -274,7 +320,7 @@ public class UserService implements UserDetailsService {
     }
 
     /** Signs a person out everywhere: their next request is sent to the login page. */
-    private void endSessions(String username) {
+    public void endSessions(String username) {
         for (Object principal : sessionRegistry.getAllPrincipals()) {
             if (principal instanceof UserDetails details && details.getUsername().equals(username)) {
                 sessionRegistry.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
@@ -313,6 +359,8 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
     User target = userDAO.findById(targetUserId);
     if (target == null)
         return "That account no longer exists.";
+    if (!canManage(adminUserId, target))
+        return NOT_ALLOWED;
 
     List<String> protocols;
     List<String> allowed;
@@ -343,6 +391,12 @@ public String updateAccountSettings(String adminUserId, String targetUserId, Use
         form.setRoles(new ArrayList<>(target.getRoles()));   // your own roles are fixed, whatever was sent
         if (!protocols.contains(HTTP))
             return "You can't turn off HTTP for your own account.";
+    } else {
+        // a role the person already holds is always allowed here, since you manage only accounts no bigger than yours
+        Set<String> assignable = assignableRoleNames(adminUserId);
+        List<String> chosen = form.getRoles() == null ? List.of() : form.getRoles();
+        if (!assignable.containsAll(chosen))
+            return ROLE_TOO_HIGH;
     }
 
     String error = updateAccount(targetUserId, form.getUsername(), form.getRoles());
@@ -376,24 +430,19 @@ private static List<String> cleanProtocols(List<String> chosen) {
 private static List<String> cleanExtensions(String raw) {
     LinkedHashSet<String> result = new LinkedHashSet<>();
     for (String part : (raw == null ? "" : raw).split("[,;\\s]+")) {
-        String rule = part.trim().toLowerCase(Locale.ROOT);
-        if (rule.isEmpty())
+        String ext = part.trim().toLowerCase(Locale.ROOT).replaceFirst("^\\*?\\.?", "");
+        if (ext.isEmpty())
             continue;
-        String bare = rule.replaceFirst("^\\*?\\.?", "");
-        if (EXTENSION.matcher(bare).matches()) {
-            rule = bare;                                   // pdf, .pdf and *.pdf all mean "pdf"
-        } else if (NAME_RULE.matcher(rule).matches() && rule.matches(".*[a-z0-9].*")) {
-            rule = rule.replaceAll("\\*{2,}", "*");        // a pattern such as a*.pdf
-        } else {
+        if (!EXTENSION.matcher(ext).matches())
             throw new IllegalArgumentException("\"" + (part.length() > 20 ? part.substring(0, 20) + "…" : part)
-                    + "\" is not a valid rule. Use letters, numbers, * and ?, like pdf or a*.pdf.");
-        }
-        result.add(rule);
+                    + "\" is not a valid extension. Use letters and numbers only, like pdf or docx.");
+        result.add(ext);
     }
     if (result.size() > 100)
         throw new IllegalArgumentException("Too many extensions in one list.");
     return new ArrayList<>(result);
 }
+
     private static long parseSize(String value, String unit, String label) {
         long factor = switch (unit == null ? "" : unit.trim().toUpperCase(Locale.ROOT)) {
             case "B" -> 1L;

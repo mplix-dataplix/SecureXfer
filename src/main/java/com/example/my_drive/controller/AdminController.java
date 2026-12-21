@@ -4,7 +4,6 @@ import com.example.my_drive.model.Role;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserSettingsForm;
 import com.example.my_drive.service.UserService;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+import java.util.Set;
 
 @Controller
 @RequestMapping("/admin")
@@ -28,19 +28,14 @@ public class AdminController {
         this.userService = userService;
     }
 
-    /** Runs before every handler in this controller. */
-    @ModelAttribute
-    public void requireAdmin(Authentication authentication) {
-        User current = userService.findByUsername(authentication.getName());
-        if (current == null || !current.isAdmin()) {
-            throw new AccessDeniedException("Admin role required");
-        }
-    }
-
-    /** The role dropdowns are filled from the roles table. */
     @ModelAttribute("roleOptions")
     public List<Role> roleOptions() {
         return userService.roles();
+    }
+
+    @ModelAttribute("assignable")
+    public Set<String> assignable(Authentication authentication) {
+        return userService.assignableRoleNames(currentUserId(authentication));
     }
 
     /* ------------------------------------------------ Accounts > Add user */
@@ -51,12 +46,13 @@ public class AdminController {
     }
 
     @PostMapping("/accounts")
-    public String createUser(@RequestParam(defaultValue = "") String username,
+    public String createUser(Authentication authentication,
+                             @RequestParam(defaultValue = "") String username,
                              @RequestParam(defaultValue = "") String password,
                              @RequestParam(defaultValue = "") String confirmPassword,
                              @RequestParam(required = false) List<String> roles,
                              Model model, RedirectAttributes redirect) {
-        String error = userService.createAccountAsAdmin(username, password, confirmPassword, roles);
+        String error = userService.createAccountAsAdmin(currentUserId(authentication), username, password, confirmPassword, roles);
         if (error != null) {
             model.addAttribute("error", error);
             model.addAttribute("formUsername", username);
@@ -121,10 +117,13 @@ public class AdminController {
 
     /** Admins can edit any account, including their own. */
     @GetMapping("/accounts/users/{id}/edit")
-    public String editPage(@PathVariable String id, Model model, RedirectAttributes redirect) {
+    public String editPage(Authentication authentication, @PathVariable String id, Model model, RedirectAttributes redirect) {
         User target = userService.findById(id);
         if (target == null) {
             return backToUsers(redirect, "That account no longer exists.", null);
+        }
+        if (!userService.canManage(currentUserId(authentication), id)) {
+            return backToUsers(redirect, "You can't manage an account that has more access than your own.", null);
         }
         showEditForm(model, target, userService.settingsFor(target), null);
         return "admin-user-edit";

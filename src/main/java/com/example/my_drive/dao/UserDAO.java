@@ -1,4 +1,5 @@
 package com.example.my_drive.dao;
+import com.example.my_drive.model.Permission;
 import com.example.my_drive.model.User;
 import com.example.my_drive.model.UserOption;
 import com.example.my_drive.model.UserRow;
@@ -26,15 +27,20 @@ public class UserDAO {
                 rs.getBoolean("enabled"),
                 rs.getString("in_path"),rs.getString("out_path"),
                 rs.getLong("min_size"),rs.getLong("max_size"),
-                rs.getString("allowed_extensions"),rs.getString("blocked_extensions"));
+                rs.getString("allowed_extensions"),rs.getString("blocked_extensions"),
+                Permission.parseAll(rs.getString("permissions")));
     };
 
     private static final String ROLE_JOIN=" left join user_roles ur on ur.user_id = u.user_id"
             + " left join roles r on r.role_id = ur.role_id";
 
+    /** Only the single-user query joins this: it multiplies rows, so names are read with DISTINCT. */
+    private static final String PERMISSION_JOIN=" left join role_permissions rp on rp.role_id = r.role_id";
+
     private static final String SELECT_USER="select u.user_id, u.username, u.password_hash, u.enabled, u.in_path, "
             + "u.out_path, u.min_size, u.max_size, u.allowed_extensions, u.blocked_extensions, "
-            + "group_concat(r.name) as roles from users u" + ROLE_JOIN;
+            + "group_concat(distinct r.name) as roles, group_concat(distinct rp.permission) as permissions "
+            + "from users u" + ROLE_JOIN + PERMISSION_JOIN;
 
     /** Every new account is added to this protocol. */
     public static final String DEFAULT_PROTOCOL="HTTP";

@@ -24,20 +24,43 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS roles (
-    role_id INT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    name    VARCHAR(30) NOT NULL UNIQUE
+    role_id TINYINT     NOT NULL AUTO_INCREMENT PRIMARY KEY,          
+    name    VARCHAR(20) NOT NULL UNIQUE                               
 );
 
 -- Safe to run again: existing names are skipped.
 INSERT IGNORE INTO roles (name) VALUES ('USER'), ('ADMIN'), ('SUPER_ADMIN');
 
 CREATE TABLE IF NOT EXISTS user_roles (
-    user_id BIGINT NOT NULL,
-    role_id INT    NOT NULL,
+    user_id BIGINT  NOT NULL,
+    role_id TINYINT NOT NULL,                                         -- same type as roles.role_id
     PRIMARY KEY (user_id, role_id),
     CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
     CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles (role_id)
 );
+
+CREATE TABLE IF NOT EXISTS role_permissions (
+    role_id    TINYINT     NOT NULL,                                  -- same type as roles.role_id
+    permission VARCHAR(50) NOT NULL,
+    PRIMARY KEY (role_id, permission),
+    CONSTRAINT fk_role_permissions_role FOREIGN KEY (role_id) REFERENCES roles (role_id) ON DELETE CASCADE
+);
+
+
+INSERT IGNORE INTO role_permissions (role_id, permission)
+SELECT r.role_id, p.permission
+FROM roles r
+JOIN (SELECT 'VIEW_ADMIN_DASHBOARD' AS permission     
+      UNION ALL SELECT 'USE_AUTO_FOLDER'              
+      UNION ALL SELECT 'VIEW_UPLOAD_HISTORY'         
+      UNION ALL SELECT 'VIEW_SHARE_REPORTS'          
+      UNION ALL SELECT 'MANAGE_USERS'             
+      UNION ALL SELECT 'RESET_PASSWORDS') p          
+WHERE r.name IN ('ADMIN', 'SUPER_ADMIN');
+
+INSERT IGNORE INTO role_permissions (role_id, permission)
+SELECT role_id, 'MANAGE_ROLES' FROM roles WHERE name = 'SUPER_ADMIN';
+
 
 CREATE TABLE IF NOT EXISTS user_protocols (
     user_id  BIGINT      NOT NULL,

@@ -2,15 +2,16 @@ package com.example.my_drive.model;
 
 import java.util.Set;
 
-/** One row of the roles table. */
 public record Role(long id, String name) {
 
-    /** The only place that says which roles get the admin side. */
-    private static final Set<String> ADMIN_ROLES = Set.of("ADMIN", "SUPER_ADMIN");
+    public static final String USER = "USER";
+    public static final String ADMIN = "ADMIN";
+    
+    public static final String SUPER_ADMIN = "SUPER_ADMIN";
 
-    public static final String ADMIN_ACCESS = "ADMIN_ACCESS";
+    private static final Set<String> BUILT_IN = Set.of(USER, ADMIN, SUPER_ADMIN);
 
-    public static boolean isAdminRole(String name) {
-        return ADMIN_ROLES.contains(name);
+    public static boolean isBuiltIn(String name) {
+        return BUILT_IN.contains(name);
     }
 }

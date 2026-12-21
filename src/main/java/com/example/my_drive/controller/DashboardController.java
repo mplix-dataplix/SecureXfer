@@ -1,5 +1,6 @@
 package com.example.my_drive.controller;
 
+import com.example.my_drive.model.Permission;
 import com.example.my_drive.model.User;
 import com.example.my_drive.service.DashboardService;
 import com.example.my_drive.service.UserService;
@@ -35,6 +36,6 @@ public class DashboardController {
         model.addAttribute("username", user.getUsername());
         model.addAttribute("timeoutMinutes", timeoutMinutes);
         model.addAttribute("stats", dashboardService.statsFor(user.getUserId()));
-        return user.isAdmin() ? "admin-dashboard" : "dashboard";
+        return user.can(Permission.VIEW_ADMIN_DASHBOARD) ? "admin-dashboard" : "dashboard";
     }
 }

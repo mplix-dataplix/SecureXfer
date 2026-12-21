@@ -12,6 +12,7 @@ public class User {
     private final String username;
     private final String password; // BCrypt hash
     private final Set<String> roles;  // names from the roles table
+    private final Set<Permission> permissions;   // everything the roles allow together
     private final boolean enabled;  // a disabled account cannot sign in
     private final String inPath;    // full path of the account's in folder
     private final String outPath;   // full path of the account's out folder
@@ -24,16 +25,17 @@ public class User {
     public User(String userId, String username, String password, Set<String> roles,
                 String inPath, String outPath) {
         this(userId, username, password, roles, true, inPath, outPath,
-                DEFAULT_MIN_SIZE, DEFAULT_MAX_SIZE, "", "");
+                DEFAULT_MIN_SIZE, DEFAULT_MAX_SIZE, "", "", Set.of());
     }
 
     public User(String userId, String username, String password, Set<String> roles, boolean enabled,
                 String inPath, String outPath, long minSize, long maxSize,
-                String allowedExtensions, String blockedExtensions) {
+                String allowedExtensions, String blockedExtensions, Set<Permission> permissions) {
         this.userId = userId;
         this.username = username;
         this.password = password;
         this.roles = Set.copyOf(roles);
+        this.permissions = Set.copyOf(permissions);
         this.enabled = enabled;
         this.inPath = inPath == null ? "" : inPath;
         this.outPath = outPath == null ? "" : outPath;
@@ -48,7 +50,8 @@ public class User {
     public String getPassword() { return password; }
     public Set<String> getRoles() { return roles; }
     public String getRole() { return String.join(", ", roles); }
-    public boolean isAdmin() { return roles.stream().anyMatch(Role::isAdminRole); }
+    public Set<Permission> getPermissions() { return permissions; }
+    public boolean can(Permission permission) { return permissions.contains(permission); }
     public boolean isEnabled() { return enabled; }
     public String getInPath() { return inPath; }
     public String getOutPath() { return outPath; }
