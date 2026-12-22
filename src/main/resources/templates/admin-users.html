@@ -35,7 +35,7 @@
                             <td class="meta" data-label="Created" th:text="${row.createdText}">03 Dec 2026, 10:15</td>
                             <td class="cell-actions">
                                 <div class="row-actions">
-                                    <a class="icon-action toggle" th:href=" @{|${navBase}/accounts/users/${row.id}/edit|}"
+                                    <a class="icon-action toggle" th:href="@{|${navBase}/accounts/users/${row.id}/edit|}"
                                        th:title="'Edit ' + ${row.username}" th:aria-label="'Edit ' + ${row.username}">
                                         <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
                                     </a>
@@ -51,24 +51,12 @@
                                     </form>
 
                                     <button type="button" class="icon-action danger"
-                                            command="show-modal" th:attr="commandfor=|del-${st.index}|"
+                                            th:data-dialog-open="|del-${st.index}|"
                                             th:title="'Delete ' + ${row.username}" th:aria-label="'Delete ' + ${row.username}">
                                         <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
                                     </button>
 
-                                    <dialog class="dialog" closedby="any" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
-                                        <form class="dialog-body" method="post" th:action="@{|${navBase}/accounts/users/${row.id}/delete|}">
-                                            <h3 class="dialog-title" th:id="|del-${st.index}-title|">Delete this account?</h3>
-                                            <p class="dialog-text">
-                                                <strong class="dialog-name" th:text="${row.username}">alice</strong>
-                                                and all of their files and shares will be removed. This can't be undone.
-                                            </p>
-                                            <div class="form-actions">
-                                                <button type="button" class="btn btn-ghost" command="close" th:attr="commandfor=|del-${st.index}|" autofocus>Cancel</button>
-                                                <button type="submit" class="btn btn-danger">Delete</button>
-                                            </div>
-                                        </form>
-                                    </dialog>
+                                    <th:block th:replace="~{fragments/dialogs :: confirmDelete(|del-${st.index}|, 'Delete this account?', 'users', ${row.username}, 'This cannot be undone.', ${navBase + '/accounts/users/' + row.id + '/delete'})}"></th:block>
                                     </th:block>
                                 </div>
                             </td>

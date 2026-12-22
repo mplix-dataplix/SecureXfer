@@ -81,5 +81,33 @@
     </form>
 </dialog>
 
+<!--/* Delete confirmation for something that is not a drive item: an account, a role ...
+       Opened by a button with data-dialog-open="<id>" (shell.js), like deleteDialog above.
+       id = unique dialog id, title = the question, icon = icon name, name = what is deleted,
+       text = what will happen, action = the address the form posts to. */-->
+<dialog th:fragment="confirmDelete(id, title, icon, name, text, action)" class="dialog dialog-confirm"
+        th:id="${id}" th:aria-labelledby="|${id}-title|" th:aria-describedby="|${id}-text|">
+    <form class="dialog-body" method="post" th:action="@{${action}}">
+        <span class="dialog-badge" aria-hidden="true"><svg th:replace="~{fragments/layout :: icon('trash')}"></svg></span>
+
+        <h3 class="dialog-title" th:id="|${id}-title|" th:text="${title}">Delete this account?</h3>
+
+        <div class="dialog-target">
+            <svg th:replace="~{fragments/layout :: icon(${icon})}"></svg>
+            <strong class="dialog-name" th:text="${name}" th:title="${name}">alice</strong>
+        </div>
+
+        <p class="dialog-text" th:id="|${id}-text|" th:text="${text}">This cannot be undone.</p>
+
+        <div class="form-actions">
+            <button type="button" class="btn btn-ghost" data-dialog-close autofocus>Cancel</button>
+            <button type="submit" class="btn btn-danger">
+                <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
+                Delete
+            </button>
+        </div>
+    </form>
+</dialog>
+
 </body>
 </html>
