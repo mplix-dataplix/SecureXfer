@@ -12,14 +12,14 @@
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
                 <h2>New role</h2>
             </div>
-            <p>Every role can use the dashboard, My Drive and Profile. You choose what else a new role can do on the next page. A person's addresses start with the role that can do the most, so a SUPERVISOR starts with /supervisor/.</p>
+            <p>Every role can use the dashboard, My Drive and Profile. </p>
 
             <form th:action="@{|${navBase}/roles|}" method="post">
                 <div class="form-group">
                     <label for="name">Role name</label>
                     <input id="name" class="form-control" type="text" name="name" th:value="${formName}"
                            required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
-                    <p class="hint">2-20 characters: letters, numbers and underscores, like SUPERVISOR. It is saved in capitals.</p>
+                    <p class="hint">2-20 characters: letters, numbers and underscores.</p>
                 </div>
                 <button type="submit" class="btn btn-primary">Create role</button>
             </form>
@@ -27,12 +27,11 @@
 
         <section class="card">
             <div class="table-wrap">
-                <table class="data-table">
+                <table class="data-table roles-table">
                     <thead>
                         <tr>
                             <th>Role</th>
-                            <th>Address</th>
-                            <th>Can also do</th>
+                            <th>Permissions</th>
                             <th>Accounts</th>
                             <th class="col-actions">Actions</th>
                         </tr>
@@ -45,10 +44,11 @@
                                     <span th:if="${row.builtIn}" class="badge">Built-in</span>
                                 </div>
                             </td>
-                            <td data-label="Address"><code th:text="'/' + ${row.area}">/user</code></td>
                             <td data-label="Can also do">
-                                <span th:each="p : ${row.permissions}" class="badge" th:text="${p.label}">Upload history</span>
-                                <span th:if="${#lists.isEmpty(row.permissions)}" class="meta">Common pages only</span>
+                                <div class="badge-list">
+                                    <span th:each="p : ${row.permissions}" class="badge" th:text="${p.label}">Upload history</span>
+                                    <span th:if="${#lists.isEmpty(row.permissions)}" class="meta"></span>
+                                </div>
                             </td>
                             <td data-label="Accounts" th:text="${row.users}">0</td>
                             <td class="cell-actions">
@@ -84,7 +84,7 @@
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(rows)}">
-                            <td colspan="5" class="table-empty">There are no roles yet.</td>
+                            <td colspan="4" class="table-empty">There are no roles yet.</td>
                         </tr>
                     </tbody>
                 </table>
