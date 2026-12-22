@@ -184,7 +184,7 @@ public class ShareDAO {
     public CopyJob findCopyJob(String recipient, String filename) {
         List<CopyJob> found = jdbcTemplate.query(
                 "select s.sender, s.recipient, s.upload_timestamp, s.filename, (s.filename <> f.filename) as is_folder"
-                        + FROM + " where s.recipient = ? and s.filename = ?",
+                        + FROM + " where s.recipient = ? and s.filename = ? and s.status = 'QUEUED'",
                 (rs, rowNum) -> new CopyJob(rs.getString("sender"), rs.getString("recipient"),
                         rs.getTimestamp("upload_timestamp").toLocalDateTime(), rs.getString("filename"),
                         rs.getBoolean("is_folder")),

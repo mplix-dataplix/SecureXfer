@@ -11,6 +11,9 @@ import com.example.my_drive.model.HistoryPage;
 import com.example.my_drive.model.ShareItem;
 import com.example.my_drive.model.Stamp;
 import com.example.my_drive.model.User;
+import com.example.my_drive.service.ShareEventStore.ShareEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -18,6 +21,7 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -29,6 +33,7 @@ import java.util.Objects;
 @Service
 public class ShareService {
 
+    private static final Logger log = LoggerFactory.getLogger(ShareService.class);
     private static final int EXPORT_LIMIT = 50_000;   // safety cap for CSV exports
 
     private final ShareDAO shareDAO;
@@ -36,14 +41,16 @@ public class ShareService {
     private final UserDAO userDAO;
     private final FileService fileService;
     private final ShareQueue shareQueue;
+    private final ShareEventStore eventStore;
 
     public ShareService(ShareDAO shareDAO, FileDAO fileDAO, UserDAO userDAO,
-                        FileService fileService, ShareQueue shareQueue) {
+                        FileService fileService, ShareQueue shareQueue, ShareEventStore eventStore) {
         this.shareDAO = shareDAO;
         this.fileDAO = fileDAO;
         this.userDAO = userDAO;
         this.fileService = fileService;
         this.shareQueue = shareQueue;
+        this.eventStore = eventStore;
     }
 
     /** "" for an unknown account: no row has an empty username, so every query comes back empty. */
@@ -90,27 +97,45 @@ public class ShareService {
         User recipient = userDAO.findById(recipientId);
         if (owner == null) return "Unknown account.";
         if (recipient == null) return "That account no longer exists.";
+        if (!recipient.isEnabled()) return "That account is disabled, so nothing can be shared with it.";
+
+        boolean hasFile = file != null && !file.isBlank();
+        boolean hasFolder = folder != null && !folder.isBlank();
+        if (hasFile == hasFolder) return "Nothing to share.";          // neither, or both
 
         try {
             LocalDateTime stamp;
             String path;
-            if (file != null && !file.isBlank()) {
+            if (hasFile) {
                 LocalDateTime fileStamp = Stamp.parse(file);
                 FileUpload f = fileStamp == null ? null
                         : fileDAO.findByUploadedByAndTimestamp(owner.getUsername(), fileStamp);
                 if (f == null) return "File not found.";
+                if (!fileService.isOnDisk(f)) return "That file is missing on disk, so it can't be shared.";
                 stamp = f.getUploadTimestamp();
                 path = f.getFilename();
-            } else if (folder != null && !folder.isBlank()) {
+            } else {
                 FileService.FolderZip zip = fileService.prepareFolderZip(ownerId, folder);   // must exist and be yours
+                if (!zip.files().stream().allMatch(fileService::isOnDisk)) return "A file in that folder is missing on disk.";
                 // ONE row for the whole folder, linked to the oldest file inside it
                 stamp = zip.files().stream().map(FileUpload::getUploadTimestamp).min(LocalDateTime::compareTo).orElseThrow();
                 path = zip.folderPath();
-            } else {
-                return "Nothing to share.";
             }
+            // 1) the share row (unique: a second click or tab is "Already shared")
             shareDAO.create(owner.getUsername(), recipient.getUsername(), stamp, path);
-            shareQueue.submit(recipient.getUsername(), path);
+            // 2) the event file. If it cannot be written the row is removed again: no event, no share.
+            String eventName;
+            try {
+                String destination = fileService.accountPaths(recipient.getUsername())[1];
+                eventName = eventStore.write(new ShareEvent(path, destination, owner.getUsername(),
+                        recipient.getUsername(), OffsetDateTime.now())).getFileName().toString();
+            } catch (IOException | RuntimeException e) {
+                log.error("Share event of {} to {} could not be written", path, recipient.getUsername(), e);
+                shareDAO.deleteQueued(recipient.getUsername(), path);
+                return "Could not record the share. Please try again.";
+            }
+            // 3) the background copy
+            shareQueue.submit(recipient.getUsername(), path, eventName);
             return null;
         } catch (DuplicateKeyException e) {
             return "Already shared with that person.";

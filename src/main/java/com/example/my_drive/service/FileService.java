@@ -22,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -562,6 +561,15 @@ public class FileService {
         if (path == null) throw new IOException("File is missing on disk");
         return new Download(new UrlResource(path.toUri()), Stamp.displayName(path.getFileName().toString()),
                 Files.probeContentType(path));
+    }
+
+    /** True when the file is still on disk (a database row alone is not enough to share it). */
+    public boolean isOnDisk(FileUpload file) {
+        try {
+            return locate(file) != null;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /** A folder of your own, with every file under it. */
