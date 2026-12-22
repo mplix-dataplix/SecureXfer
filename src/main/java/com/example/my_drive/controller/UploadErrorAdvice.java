@@ -19,6 +19,6 @@ public class UploadErrorAdvice {
             response.getWriter().write("{\"error\":\"The file is too large.\"}");
             return;
         }
-        response.sendRedirect(request.getContextPath() + "/drive?uploadError");
+        response.sendRedirect(request.getContextPath() + Area.base() + "/drive?uploadError");
     }
 }

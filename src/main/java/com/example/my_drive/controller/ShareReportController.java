@@ -15,9 +15,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import java.time.LocalDate;
 import java.util.List;
 
-/** Admin only (SecurityConfig restricts /admin/**): every share on the system, with no way to open the files. */
+/** Needs VIEW_SHARE_REPORTS (SecurityConfig): every share on the system, with no way to open the files. */
 @Controller
-@RequestMapping("/admin/share-reports")
+@RequestMapping("/{area}/share-reports")
 public class ShareReportController {
 
     private final ShareService shareService;
@@ -36,10 +36,11 @@ public class ShareReportController {
                          @RequestParam(required = false) String dir,
                          @RequestParam(defaultValue = "1") int page,
                          @RequestParam(defaultValue = "5") int size) {
+
         if (from != null && to != null && from.isAfter(to)) {
             LocalDate t = from; from = to; to = t;
         }
-
+        
         HistoryPage<ShareItem> result = shareService.getReportPage(from, to, person, within, sort, dir, page, size);
         model.addAttribute("shares", result.getItems());
         model.addAttribute("pg", result);
@@ -62,7 +63,7 @@ public class ShareReportController {
                          @RequestParam(required = false) List<String> ids,
                          @RequestParam(required = false) String sort,
                          @RequestParam(required = false) String dir) {
-        if (from != null && to != null && from.isAfter(to)) {
+         if (from != null && to != null && from.isAfter(to)) {
             LocalDate t = from; from = to; to = t;
         }
         return CsvExport.download("share-reports",

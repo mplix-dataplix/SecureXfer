@@ -12,14 +12,14 @@
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
                 <h2>New role</h2>
             </div>
-            <p>Every role can use the dashboard, My Drive and Profile. You choose what else a new role can do on the next page.</p>
+            <p>Every role can use the dashboard, My Drive and Profile. You choose what else a new role can do on the next page. A person's addresses start with the role that can do the most, so a SUPERVISOR starts with /supervisor/.</p>
 
-            <form th:action="@{/admin/roles}" method="post">
+            <form th:action="@{|${navBase}/roles|}" method="post">
                 <div class="form-group">
                     <label for="name">Role name</label>
                     <input id="name" class="form-control" type="text" name="name" th:value="${formName}"
                            required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">
-                    <p class="hint">2-20 characters: letters, numbers and underscores</p>
+                    <p class="hint">2-20 characters: letters, numbers and underscores, like SUPERVISOR. It is saved in capitals.</p>
                 </div>
                 <button type="submit" class="btn btn-primary">Create role</button>
             </form>
@@ -27,11 +27,12 @@
 
         <section class="card">
             <div class="table-wrap">
-                <table class="data-table roles-table">
+                <table class="data-table">
                     <thead>
                         <tr>
                             <th>Role</th>
-                            <th>Permissions</th>
+                            <th>Address</th>
+                            <th>Can also do</th>
                             <th>Accounts</th>
                             <th class="col-actions">Actions</th>
                         </tr>
@@ -44,16 +45,15 @@
                                     <span th:if="${row.builtIn}" class="badge">Built-in</span>
                                 </div>
                             </td>
+                            <td data-label="Address"><code th:text="'/' + ${row.area}">/user</code></td>
                             <td data-label="Can also do">
-                                <div class="badge-list">
-                                    <span th:each="p : ${row.permissions}" class="badge" th:text="${p.label}">Upload history</span>
-                                    <span th:if="${#lists.isEmpty(row.permissions)}" class="meta">Common pages only</span>
-                                </div>
+                                <span th:each="p : ${row.permissions}" class="badge" th:text="${p.label}">Upload history</span>
+                                <span th:if="${#lists.isEmpty(row.permissions)}" class="meta">Common pages only</span>
                             </td>
                             <td data-label="Accounts" th:text="${row.users}">0</td>
                             <td class="cell-actions">
                                 <div class="row-actions">
-                                    <a class="icon-action toggle" th:href="@{|/admin/roles/${row.name}|}"
+                                    <a class="icon-action toggle" th:href="@{|${navBase}/roles/${row.name}|}"
                                        th:title="'Edit ' + ${row.name}" th:aria-label="'Edit ' + ${row.name}">
                                         <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
                                     </a>
@@ -67,7 +67,7 @@
                                         </button>
 
                                         <dialog class="dialog" closedby="any" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
-                                            <form class="dialog-body" method="post" th:action="@{|/admin/roles/${row.name}/delete|}">
+                                            <form class="dialog-body" method="post" th:action="@{|${navBase}/roles/${row.name}/delete|}">
                                                 <h3 class="dialog-title" th:id="|del-${st.index}-title|">Delete this role?</h3>
                                                 <p class="dialog-text">
                                                     <strong class="dialog-name" th:text="${row.name}">SUPERVISOR</strong>
@@ -84,7 +84,7 @@
                             </td>
                         </tr>
                         <tr th:if="${#lists.isEmpty(rows)}">
-                            <td colspan="4" class="table-empty">There are no roles yet.</td>
+                            <td colspan="5" class="table-empty">There are no roles yet.</td>
                         </tr>
                     </tbody>
                 </table>

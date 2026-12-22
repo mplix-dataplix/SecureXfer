@@ -22,13 +22,13 @@ public class ProfileController {
         this.userService=userService;
     }
 
-       @GetMapping("/profile")
+       @GetMapping("/{area}/profile")
     public String showProfile(Authentication authentication, Model model) {
         addProfile(authentication, model);
         return "profile";
     }
 
-    @PostMapping("/profile/password")
+    @PostMapping("/{area}/profile/password")
     public String changePassword(Authentication authentication, HttpServletRequest request, HttpServletResponse response,
                                  @RequestParam(defaultValue = "") String currentPassword,
                                  @RequestParam(defaultValue = "") String newPassword,

@@ -55,21 +55,21 @@ public class SecurityConfig {
         http
             
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(
-                    "/login", 
-                     "/css/**", 
-                     "/js/**", 
-                     "/img/**",
-                     "/error"
-                     ).permitAll()
-                // Each admin page needs its own permission. The most specific rule comes first.
-                .requestMatchers("/admin/accounts/reset-password/**").hasAuthority(Permission.RESET_PASSWORDS.name())
-                .requestMatchers("/admin/accounts/**").hasAuthority(Permission.MANAGE_USERS.name())
-                .requestMatchers("/admin/uploads/**").hasAuthority(Permission.VIEW_UPLOAD_HISTORY.name())
-                .requestMatchers("/admin/share-reports/**").hasAuthority(Permission.VIEW_SHARE_REPORTS.name())
-                .requestMatchers("/admin/roles/**").hasAuthority(Permission.MANAGE_ROLES.name())
-                .requestMatchers("/admin/**").denyAll()      // any admin page without a rule above stays closed
-                .anyRequest().authenticated())
+                .requestMatchers("/login", "/css/**", "/js/**", "/img/**", "/error").permitAll()
+
+                // Every page is /{area}/{feature}. The area (see Area) only starts the address, so one * stands for it
+                // and the feature decides who may enter. The most specific rule comes first.
+                .requestMatchers("/*/accounts/reset-password/**").hasAuthority(Permission.RESET_PASSWORDS.name())
+                .requestMatchers("/*/accounts/**").hasAuthority(Permission.MANAGE_USERS.name())
+                .requestMatchers("/*/uploads/**").hasAuthority(Permission.VIEW_UPLOAD_HISTORY.name())
+                .requestMatchers("/*/share-reports/**").hasAuthority(Permission.VIEW_SHARE_REPORTS.name())
+                .requestMatchers("/*/roles/**").hasAuthority(Permission.MANAGE_ROLES.name())
+
+                // The features everyone who is signed in has ("/dashboard" only sends them on to their own area).
+                .requestMatchers("/dashboard", "/*/dashboard", "/*/drive/**", "/*/profile/**").authenticated()
+
+                // A new feature gets its own line above. Until it does, it stays closed.
+                .anyRequest().denyAll())
 
             .formLogin(form -> form
                 .loginPage("/login")

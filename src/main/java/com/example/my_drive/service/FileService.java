@@ -1006,6 +1006,11 @@ public class FileService {
         return path;
     }
 
+    /**
+     * Applies the account's own rules (users table): minimum and maximum size, blocked extensions and,
+     * when the list is not empty, the only extensions allowed. Blocked wins over allowed.
+     * The message starts with the problem, without the file name: callers add the name where needed.
+     */
     private static void enforceLimits(User user, String fileName, long size) {
         if (user == null) return;
         if (size < user.getMinSize()) {

@@ -5,7 +5,7 @@
 <th:block th:replace="~{fragments/layout :: shell('roles')}"></th:block>
 <main class="content">
     <div class="container">
-        <a class="ue-back" th:href="@{/admin/roles}">&larr; Back to roles</a>
+        <a class="ue-back" th:href="@{|${navBase}/roles|}">&larr; Back to roles</a>
 
         <section class="card ue-hero">
             <span class="ue-avatar" aria-hidden="true"
@@ -16,12 +16,15 @@
             </div>
         </section>
 
-        <form class="ue-form" method="post" th:action="@{|/admin/roles/${roleName}|}">
+        <form class="ue-form" method="post" th:action="@{|${navBase}/roles/${roleName}|}">
             <section class="card">
-                <h2 class="ue-title">Permissions for the role</h2>
-                <p class="hint">Every role can use the dashboard, My Drive and Profile.</p>
+                <h2 class="ue-title">What this role can also do</h2>
+                <p class="hint">Every role can use the dashboard, My Drive and Profile. Tick anything else this role may do.
+                    People who have this role are signed out when you save, so the change applies straight away.</p>
+                <p class="hint" th:unless="${editable}">This role allows more than your own access does, so you can look at it but not change it.</p>
                 <p class="hint" th:if="${superRole}">Manage roles always stays on for this role, so you can never lock yourself out of this page.</p>
-               
+                <p class="hint">You can only give permissions that you have yourself.</p>
+
                 <div class="ue-protocols" role="group" aria-label="Permissions">
                     <label class="ue-proto" th:each="p : ${permissionOptions}">
                         <input type="checkbox" name="permissions"
@@ -37,7 +40,7 @@
             </section>
 
             <div class="ue-actions">
-                <a class="btn btn-ghost" th:href="@{/admin/roles}">Cancel</a>
+                <a class="btn btn-ghost" th:href="@{|${navBase}/roles|}">Cancel</a>
                 <button type="submit" class="btn btn-primary" th:if="${editable}">Save changes</button>
             </div>
         </form>

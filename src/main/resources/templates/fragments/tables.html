@@ -15,7 +15,7 @@
     th:with="active=${sort.key == key}, next=${sort.key == key and sort.dir == 'asc' ? 'desc' : 'asc'}"
     th:attr="aria-sort=${active ? (sort.dir == 'desc' ? 'descending' : 'ascending') : null}">
     <a class="sort-link" th:text="${label}"
-       th:href="@{/drive(path=${current}, q=${filter.q}, type=${filter.type}, within=${filter.within}, from=${filter.from}, to=${filter.to}, size=${pg.size}, sort=${key}, dir=${next})} + '#files'">Name</a>
+       th:href="@{${navBase + '/drive'}(path=${current}, q=${filter.q}, type=${filter.type}, within=${filter.within}, from=${filter.from}, to=${filter.to}, size=${pg.size}, sort=${key}, dir=${next})} + '#files'">Name</a>
 </th>
 
 <!--/* Queued / Shared / Failed pill. */-->

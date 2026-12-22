@@ -40,7 +40,7 @@
             </div>
             <p>You will be signed out after changing it and will need to sign in again.</p>
 
-            <form th:action="@{/profile/password}" method="post">
+            <form th:action="@{|${navBase}/profile/password|}" method="post">
                 <div class="form-group">
                     <label for="currentPassword">Current password</label>
                     <div th:replace="~{fragments/layout :: passwordInput('currentPassword', 'current-password', null)}"></div>

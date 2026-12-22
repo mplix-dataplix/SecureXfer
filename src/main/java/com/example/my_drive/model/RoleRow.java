@@ -1,8 +1,8 @@
-
 package com.example.my_drive.model;
 
 import java.util.List;
 
+/** One line of the Roles table. */
 public class RoleRow {
 
     private final String name;
@@ -21,6 +21,8 @@ public class RoleRow {
     public List<Permission> getPermissions() { return permissions; }
     public int getUsers() { return users; }
     public boolean isBuiltIn() { return builtIn; }
+    /** The first part of this role's addresses, like "superadmin". */
+    public String getArea() { return Role.areaOf(name); }
     /** Only a role of your own that nobody holds can be deleted. */
     public boolean isDeletable() { return !builtIn && users == 0; }
 }

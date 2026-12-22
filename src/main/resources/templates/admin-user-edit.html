@@ -5,7 +5,7 @@
 <th:block th:replace="~{fragments/layout :: shell('accounts-users')}"></th:block>
 <main class="content">
     <div class="container">
-        <a class="ue-back" th:href="@{/admin/accounts/users}">&larr; Back to user management</a>
+        <a class="ue-back" th:href="@{|${navBase}/accounts/users|}">&larr; Back to user management</a>
 
         <section class="card ue-hero">
             <span class="ue-avatar" aria-hidden="true"
@@ -18,7 +18,7 @@
         </section>
 
         <form class="ue-form" method="post" th:object="${form}"
-              th:action="@{|/admin/accounts/users/${target.userId}/edit|}">
+              th:action="@{|${navBase}/accounts/users/${target.userId}/edit|}">
 
             <section class="card">
                 <h2 class="ue-title">Account</h2>
@@ -37,7 +37,7 @@
                                 <input type="checkbox"
                                     th:field="*{roles}"
                                     th:value="${r.name}"
-                                    th:disabled="${target.username == username}">
+                                    th:disabled="${target.username == username or !assignable.contains(r.name)}">
                                 <span class="ue-proto-body">
                                     <strong th:text="${r.name}">USER</strong>
                                 </span>
@@ -63,8 +63,7 @@
 
             <section class="card">
                 <h2 class="ue-title">File types</h2>
-                <p class="hint">Separate with commas or spaces, like <strong>pdf, docx, a*.png</strong>.
-    Use <strong>*</strong> for any characters and <strong>?</strong> for one. Leave empty for no rule.</p>
+                <p class="hint">Separate with commas or spaces, like <strong>pdf, docx, png</strong>. Leave empty for no rule.</p>
                 <div class="ue-grid">
                     <div class="form-group">
                         <label for="allowedExtensions">Allowed extensions</label>
@@ -113,7 +112,7 @@
             </section>
 
             <div class="ue-actions">
-                <a class="btn btn-ghost" th:href="@{/admin/accounts/users}">Cancel</a>
+                <a class="btn btn-ghost" th:href="@{|${navBase}/accounts/users|}">Cancel</a>
                 <button type="submit" class="btn btn-primary">Save changes</button>
             </div>
         </form>

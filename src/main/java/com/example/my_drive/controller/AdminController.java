@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Set;
 
 @Controller
-@RequestMapping("/admin")
+@RequestMapping("/{area}")
 public class AdminController {
 
     private final UserService userService;
@@ -28,11 +28,19 @@ public class AdminController {
         this.userService = userService;
     }
 
+    /*
+     * Who may use which page is decided in SecurityConfig, by permission:
+     *   /{area}/accounts/reset-password  RESET_PASSWORDS
+     *   /{area}/accounts/**              MANAGE_USERS
+     */
+
+    /** The role checkboxes are filled from the roles table. */
     @ModelAttribute("roleOptions")
     public List<Role> roleOptions() {
         return userService.roles();
     }
 
+    /** Of those, the roles this admin is allowed to give out. */
     @ModelAttribute("assignable")
     public Set<String> assignable(Authentication authentication) {
         return userService.assignableRoleNames(currentUserId(authentication));
@@ -60,7 +68,7 @@ public class AdminController {
             return "admin-accounts";
         }
         redirect.addFlashAttribute("notice", "Account created.");
-        return "redirect:/admin/accounts";
+        return "redirect:" + Area.base() + "/accounts";
     }
 
     /* ------------------------------------------ Accounts > Reset password */
@@ -87,7 +95,7 @@ public class AdminController {
         }
         User target = userService.findById(userId);
         redirect.addFlashAttribute("notice", "Password reset for " + target.getUsername() + ".");
-        return "redirect:/admin/accounts/reset-password";
+        return "redirect:" + Area.base() + "/accounts/reset-password";
     }
 
     /* -------------------------------------------- Accounts > Display users */
@@ -162,7 +170,7 @@ public class AdminController {
 
     private static String backToUsers(RedirectAttributes redirect, String error, String notice) {
         redirect.addFlashAttribute(error != null ? "error" : "notice", error != null ? error : notice);
-        return "redirect:/admin/accounts/users";
+        return "redirect:" + Area.base() + "/accounts/users";
     }
 
 

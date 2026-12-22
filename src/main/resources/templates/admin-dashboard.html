@@ -21,27 +21,33 @@
         <th:block th:replace="~{fragments/stats :: fileStats(${stats}, ${navBase})}"></th:block>
         <h2 class="section-title">Jump to</h2>
         <nav class="quick-grid" aria-label="Quick links">
-            <a class="quick-tile" th:href="@{/admin/uploads}">
+            <a class="quick-tile" th:if="${perms.contains('VIEW_UPLOAD_HISTORY')}" 
+            th:href="@{|${navBase}/uploads|}">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('upload')}"></svg></span>
                 <span>Upload history</span>
             </a>
-            <a class="quick-tile" th:href="@{/admin/share-reports}">
+            <a class="quick-tile" 
+            th:if="${perms.contains('VIEW_SHARE_REPORTS')}"  th:href="@{|${navBase}/share-reports|}">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('chart')}"></svg></span>
                 <span>Share reports</span>
             </a>
-            <a class="quick-tile" th:href="@{/admin/accounts}">
+            <a class="quick-tile" th:if="${perms.contains('MANAGE_USERS')}"        th:href="@{|${navBase}/accounts|}">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('users')}"></svg></span>
                 <span>Add user</span>
             </a>
-            <a class="quick-tile" th:href="@{/admin/accounts/reset-password}">
+            <a class="quick-tile" th:if="${perms.contains('RESET_PASSWORDS')}"     th:href="@{|${navBase}/accounts/reset-password|}">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('key')}"></svg></span>
                 <span>Reset password</span>
             </a>
-            <a class="quick-tile" th:href="@{/admin/accounts/users}">
+            <a class="quick-tile" th:if="${perms.contains('MANAGE_USERS')}"        th:href="@{|${navBase}/accounts/users|}">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('edit')}"></svg></span>
                 <span>User Management</span>
             </a>
-            <a class="quick-tile" th:href="@{/profile}">
+            <a class="quick-tile" th:if="${perms.contains('MANAGE_ROLES')}" th:href="@{|${navBase}/roles|}">
+                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
+                <span>Roles</span>
+            </a>
+            <a class="quick-tile" th:href="@{|${navBase}/profile|}">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
                 <span>Profile management</span>
             </a>

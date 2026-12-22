@@ -26,8 +26,14 @@ public class DashboardController {
         this.dashboardService = dashboardService;
     }
 
-    /** One address for everyone; the person's access picks the view. */
+    /** Sign-in and old links land here and are sent on to the person's own area. */
     @GetMapping("/dashboard")
+    public String entry() {
+        return "redirect:" + Area.base() + "/dashboard";
+    }
+
+    /** The same page in every area; the person's access picks the view. */
+    @GetMapping("/{area}/dashboard")
     public String dashboard(Authentication authentication, Model model) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) {

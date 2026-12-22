@@ -86,7 +86,7 @@
 
     <aside class="sidebar" aria-label="Sidebar">
         <div class="side-head">
-            <a class="brand-mark" th:href="@{/dashboard}">
+            <a class="brand-mark" th:href="@{|${navBase}/dashboard|}">
                 <img class="brand-logo" th:src="@{/img/logo.png}" alt="">
                 <span>My Drive</span>
             </a>
@@ -101,20 +101,20 @@
         <nav class="side-scroll" aria-label="Main menu">
             <p class="side-label">Main menu</p>
 
-            <a class="side-link" title="Dashboard" th:href="@{/dashboard}" th:classappend="${active == 'dashboard'} ? 'active'" th:aria-current="${active == 'dashboard'} ? 'page'">
+            <a class="side-link" title="Dashboard" th:href="@{|${navBase}/dashboard|}" th:classappend="${active == 'dashboard'} ? 'active'" th:aria-current="${active == 'dashboard'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('grid')}"></svg>
                 <span class="lbl">Dashboard</span>
             </a>
-            <a class="side-link" title="My Drive" th:href="@{/drive}" th:classappend="${active == 'drive'} ? 'active'" th:aria-current="${active == 'drive'} ? 'page'">
+            <a class="side-link" title="My Drive" th:href="@{|${navBase}/drive|}" th:classappend="${active == 'drive'} ? 'active'" th:aria-current="${active == 'drive'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('file')}"></svg>
                 <span class="lbl">My Drive</span>
             </a>
             
-            <a class="side-link" title="Upload history" th:if="${perms.contains('VIEW_UPLOAD_HISTORY')}" th:href="@{/admin/uploads}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
+            <a class="side-link" title="Upload history" th:if="${perms.contains('VIEW_UPLOAD_HISTORY')}" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" th:aria-current="${active == 'uploads'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('audit')}"></svg>
                 <span class="lbl">Upload history</span>
             </a>
-            <a class="side-link" title="Share reports" th:if="${perms.contains('VIEW_SHARE_REPORTS')}" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" th:aria-current="${active == 'share-reports'} ? 'page'">
+            <a class="side-link" title="Share reports" th:if="${perms.contains('VIEW_SHARE_REPORTS')}" th:href="@{|${navBase}/share-reports|}" th:classappend="${active == 'share-reports'} ? 'active'" th:aria-current="${active == 'share-reports'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
                 <span class="lbl">Share reports</span>
             </a>
@@ -122,19 +122,19 @@
             <th:block th:if="${perms.contains('MANAGE_USERS') or perms.contains('RESET_PASSWORDS') or perms.contains('MANAGE_ROLES')}">
                 <div class="side-divider"></div>
                 <p class="side-label">Accounts</p>
-                <a class="side-link" title="Add user" th:if="${perms.contains('MANAGE_USERS')}" th:href="@{/admin/accounts}" th:classappend="${active == 'accounts-add'} ? 'active'" th:aria-current="${active == 'accounts-add'} ? 'page'">
+                <a class="side-link" title="Add user" th:if="${perms.contains('MANAGE_USERS')}" th:href="@{|${navBase}/accounts|}" th:classappend="${active == 'accounts-add'} ? 'active'" th:aria-current="${active == 'accounts-add'} ? 'page'">
                     <svg th:replace="~{fragments/layout :: icon('users')}"></svg>
                     <span class="lbl">Add user</span>
                 </a>
-                <a class="side-link" title="Reset password" th:if="${perms.contains('RESET_PASSWORDS')}" th:href="@{/admin/accounts/reset-password}" th:classappend="${active == 'accounts-reset'} ? 'active'" th:aria-current="${active == 'accounts-reset'} ? 'page'">
+                <a class="side-link" title="Reset password" th:if="${perms.contains('RESET_PASSWORDS')}" th:href="@{|${navBase}/accounts/reset-password|}" th:classappend="${active == 'accounts-reset'} ? 'active'" th:aria-current="${active == 'accounts-reset'} ? 'page'">
                     <svg th:replace="~{fragments/layout :: icon('key')}"></svg>
                     <span class="lbl">Reset password</span>
                 </a>
-                <a class="side-link" title="User Management" th:if="${perms.contains('MANAGE_USERS')}" th:href="@{/admin/accounts/users}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
+                <a class="side-link" title="User Management" th:if="${perms.contains('MANAGE_USERS')}" th:href="@{|${navBase}/accounts/users|}" th:classappend="${active == 'accounts-users'} ? 'active'" th:aria-current="${active == 'accounts-users'} ? 'page'">
                     <svg th:replace="~{fragments/layout :: icon('user-cog')}"></svg>
                     <span class="lbl">User Management</span>
                 </a>
-                <a class="side-link" title="Roles" th:if="${perms.contains('MANAGE_ROLES')}" th:href="@{/admin/roles}" th:classappend="${active == 'roles'} ? 'active'" th:aria-current="${active == 'roles'} ? 'page'">
+                <a class="side-link" title="Roles" th:if="${perms.contains('MANAGE_ROLES')}" th:href="@{|${navBase}/roles|}" th:classappend="${active == 'roles'} ? 'active'" th:aria-current="${active == 'roles'} ? 'page'">
                     <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
                     <span class="lbl">Roles</span>
                 </a>
@@ -142,7 +142,7 @@
 
             <div class="side-divider"></div>
             <p class="side-label">Settings</p>
-            <a class="side-link" title="Profile management" th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
+            <a class="side-link" title="Profile management" th:href="@{|${navBase}/profile|}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
                 <span class="lbl">Profile management</span>
             </a>
@@ -154,7 +154,7 @@
             </form>
         </nav>
 
-        <a class="side-user" th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" title="Profile management">
+        <a class="side-user" th:href="@{|${navBase}/profile|}" th:classappend="${active == 'profile'} ? 'active'" title="Profile management">
             <span class="avatar" aria-hidden="true" th:text="${#strings.toUpperCase(#strings.substring(username, 0, 1))}">A</span>
             <span class="side-user-text">
                 <strong th:text="${username}">admin</strong>
@@ -172,7 +172,7 @@
             </label>
             <nav class="crumbs" aria-label="Where you are">
                 <th:block th:unless="${active == 'dashboard'}">
-                    <a th:href="@{/dashboard}">Dashboard</a>
+                    <a th:href="@{|${navBase}/dashboard|}">Dashboard</a>
                     <svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg>
                 </th:block>
                 <span class="crumb-current" aria-current="page" th:switch="${active}">
@@ -198,13 +198,13 @@
                 
             </label>
             <nav class="seg" aria-label="Shortcuts">
-                <a th:if="${perms.contains('VIEW_UPLOAD_HISTORY')}" th:href="@{/admin/uploads}" th:classappend="${active == 'uploads'} ? 'active'" title="Upload history" aria-label="Upload history">
+                <a th:if="${perms.contains('VIEW_UPLOAD_HISTORY')}" th:href="@{|${navBase}/uploads|}" th:classappend="${active == 'uploads'} ? 'active'" title="Upload history" aria-label="Upload history">
                     <svg th:replace="~{fragments/layout :: icon('audit')}"></svg>
                 </a>
-                <a th:if="${perms.contains('VIEW_SHARE_REPORTS')}" th:href="@{/admin/share-reports}" th:classappend="${active == 'share-reports'} ? 'active'" title="Share reports" aria-label="Share reports">
+                <a th:if="${perms.contains('VIEW_SHARE_REPORTS')}" th:href="@{|${navBase}/share-reports|}" th:classappend="${active == 'share-reports'} ? 'active'" title="Share reports" aria-label="Share reports">
                     <svg th:replace="~{fragments/layout :: icon('chart')}"></svg>
                 </a>
-                <a th:href="@{/profile}" th:classappend="${active == 'profile'} ? 'active'" title="Profile management" aria-label="Profile management">
+                <a th:href="@{|${navBase}/profile|}" th:classappend="${active == 'profile'} ? 'active'" title="Profile management" aria-label="Profile management">
                     <svg th:replace="~{fragments/layout :: icon('user')}"></svg>
                 </a>
             </nav>

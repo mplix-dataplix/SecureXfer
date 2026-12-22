@@ -20,9 +20,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-
+/** Create roles and choose what each one may do. SecurityConfig requires MANAGE_ROLES for /{area}/roles/**. */
 @Controller
-@RequestMapping("/admin/roles")
+@RequestMapping("/{area}/roles")
 public class RoleAdminController {
 
     private final RoleService roleService;
@@ -49,7 +49,7 @@ public class RoleAdminController {
             return "admin-roles";
         }
         redirect.addFlashAttribute("notice", "Role created. Choose what it can do.");
-        return "redirect:/admin/roles/" + RoleService.normalize(name);
+        return "redirect:" + Area.base() + "/roles/" + RoleService.normalize(name);
     }
 
     @GetMapping("/{name}")
@@ -102,7 +102,7 @@ public class RoleAdminController {
 
     private static String backToRoles(RedirectAttributes redirect, String error, String notice) {
         redirect.addFlashAttribute(error != null ? "error" : "notice", error != null ? error : notice);
-        return "redirect:/admin/roles";
+        return "redirect:" + Area.base() + "/roles";
     }
 
     private User currentUser(Authentication authentication) {

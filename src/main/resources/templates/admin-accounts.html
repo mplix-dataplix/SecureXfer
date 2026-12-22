@@ -14,7 +14,7 @@
             </div>
             <p>The person can change their password later from Profile.</p>
 
-            <form th:action="@{/admin/accounts}" method="post">
+            <form th:action="@{|${navBase}/accounts|}" method="post">
                 <div class="form-group">
                     <label for="username">Username</label>
                     <input id="username" class="form-control" type="text" name="username" th:value="${formUsername}"
@@ -36,7 +36,7 @@
                 <div class="form-group role-group">
                     <label>Roles</label>
                     <div class="ue-protocols" role="group" aria-label="Assigned roles">
-                        <label class="ue-proto" th:each="r : ${roleOptions}">
+                        <label class="ue-proto" th:each="r : ${roleOptions}" th:if="${assignable.contains(r.name)}">
                             <input type="checkbox"
                                 name="roles"
                                 th:value="${r.name}"

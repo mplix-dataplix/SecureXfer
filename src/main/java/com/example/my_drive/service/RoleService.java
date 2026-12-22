@@ -19,7 +19,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-
+/**
+ * Creating roles and choosing what each one may do (the Roles screen).
+ * Rule of thumb: nobody can hand out, or change, more access than they have themselves.
+ */
 @Service
 public class RoleService {
 
@@ -66,6 +69,13 @@ public class RoleService {
         String name = normalize(rawName);
         if (!NAME.matcher(name).matches())
             return "Role name: 2-20 characters, letters, numbers and underscores, starting with a letter.";
+        String area = Role.areaOf(name);                      // the role's addresses start with /<area>/
+        if (Role.isReservedArea(area))
+            return "That name is used by the site's own addresses. Choose another.";
+        for (Role existing : roleDAO.findAll()) {
+            if (Role.areaOf(existing.name()).equals(area))
+                return "That is too close to " + existing.name() + ": both would use the address /" + area + "/.";
+        }
         try {
             roleDAO.create(name);
             return null;

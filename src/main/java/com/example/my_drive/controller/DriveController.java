@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 
 @Controller
-@RequestMapping("/drive")
+@RequestMapping("/{area}/drive")
 public class DriveController {
 
     private static final Logger log = LoggerFactory.getLogger(DriveController.class);
@@ -154,7 +154,7 @@ public class DriveController {
         if (!path.isBlank()) {
             redirect.addAttribute("path", path);
         }
-        return "redirect:/drive/share";
+        return "redirect:" + Area.base() + "/drive/share";
     }
     @PostMapping("/files")
     public String uploadFiles(Authentication authentication, HttpServletRequest request,
@@ -327,7 +327,7 @@ public class DriveController {
         if (location != null && !location.isBlank()) {
             redirect.addAttribute("path", location);
         }
-        return "redirect:/drive";
+        return "redirect:" + Area.base() + "/drive";
     }
         @PostMapping("/upload")
     @ResponseBody

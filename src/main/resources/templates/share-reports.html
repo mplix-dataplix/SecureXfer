@@ -7,10 +7,10 @@
 <main class="content">
     <div class="container">
         <section class="panel">
-            <header th:replace="~{fragments/sharelist :: head('Share reports', 'Every share across all accounts, with sender and recipient.', '/admin/share-reports')}"></header>
-            <form th:replace="~{fragments/sharelist :: filters('/admin/share-reports')}"></form>
-            <div th:replace="~{fragments/sharelist :: reportTable(${shares}, 'No shares match your filters.', '/admin/share-reports')}"></div>
-            <nav th:replace="~{fragments/sharelist :: pager('/admin/share-reports')}"></nav>
+            <header th:replace="~{fragments/sharelist :: head('Share reports', 'Every share across all accounts, with sender and recipient.', ${navBase + '/share-reports'})}"></header>
+            <form th:replace="~{fragments/sharelist :: filters(${navBase + '/share-reports'})}"></form>
+            <div th:replace="~{fragments/sharelist :: reportTable(${shares}, 'No shares match your filters.', ${navBase + '/share-reports'})}"></div>
+            <nav th:replace="~{fragments/sharelist :: pager(${navBase + '/share-reports'})}"></nav>
         </section>
     </div>
 </main>

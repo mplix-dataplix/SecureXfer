@@ -17,10 +17,10 @@ import java.util.List;
 
 /**
  * Upload history of every user's files, both UPLOADED and DELETED.
- * Admin only (SecurityConfig restricts /admin/**).
+ * Needs VIEW_UPLOAD_HISTORY (SecurityConfig).
  */
 @Controller
-@RequestMapping("/admin/uploads")
+@RequestMapping("/{area}/uploads")
 public class UploadHistoryController {
 
     private final FileHistoryService historyService;
@@ -46,6 +46,7 @@ public class UploadHistoryController {
         if (from != null && to != null && from.isAfter(to)) {
             LocalDate t = from; from = to; to = t;
         }
+
         // scope = null means "all users"
         HistoryPage<FileHistoryItem> result = historyService.getPage(
                 null, from, to, person, within, status, sort, dir, page, size);

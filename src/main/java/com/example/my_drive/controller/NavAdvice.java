@@ -1,5 +1,6 @@
 package com.example.my_drive.controller;
 
+import com.example.my_drive.model.Role;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -19,10 +20,10 @@ public class NavAdvice {
         if (authentication==null || authentication instanceof AnonymousAuthenticationToken) 
             return;
         
-        
+        // ROLE_<name> and AREA_<area> are not permissions; everything else is, and templates ask perms.contains('MANAGE_USERS')
         Set<String> perms=authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
-                .filter(a -> !a.startsWith("ROLE_"))
+                .filter(a -> !a.startsWith("ROLE_") && !a.startsWith(Role.AREA_AUTHORITY))
                 .collect(Collectors.toSet());
         String roles=authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
@@ -32,6 +33,8 @@ public class NavAdvice {
         model.addAttribute("username",authentication.getName());
         model.addAttribute("currentRoles",roles);
         model.addAttribute("perms",perms);
-        model.addAttribute("navBase",""); // for pages not yet updated; delete once no template uses it
+        String area=Area.of(authentication);
+        model.addAttribute("area",area);
+        model.addAttribute("navBase","/"+area);   // templates build every link as ${navBase}/feature
     }
 }

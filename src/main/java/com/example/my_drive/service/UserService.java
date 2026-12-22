@@ -23,6 +23,7 @@ import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -157,12 +158,26 @@ public class UserService implements UserDetailsService {
     }
 
 
-    /** ROLE_<name> for each role, plus one authority for every permission the roles allow. */
-    private static String[] authoritiesOf(User user) {
+    /** ROLE_<name> for each role, one authority per permission, and AREA_<area>: the start of the person's addresses. */
+    private String[] authoritiesOf(User user) {
         List<String> authorities = new ArrayList<>();
         user.getRoles().forEach(role -> authorities.add("ROLE_" + role));
         user.getPermissions().forEach(permission -> authorities.add(permission.name()));
+        authorities.add(Role.AREA_AUTHORITY + mainAreaOf(user));
         return authorities.toArray(String[]::new);
+    }
+
+    /**
+     * The role with the most permissions decides the area (ties: A to Z).
+     * USER + ADMIN + SUPER_ADMIN gives "superadmin", so the person's addresses are /superadmin/drive and so on.
+     */
+    public String mainAreaOf(User user) {
+        Map<String, Set<Permission>> all = roleDAO.permissionsByRole();
+        return user.getRoles().stream()
+                .max(Comparator.<String>comparingInt(role -> all.getOrDefault(role, Set.of()).size())
+                        .thenComparing(Comparator.<String>reverseOrder()))
+                .map(Role::areaOf)
+                .orElse("user");
     }
 
     public List<Role> roles() {

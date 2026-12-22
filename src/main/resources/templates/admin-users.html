@@ -35,14 +35,14 @@
                             <td class="meta" data-label="Created" th:text="${row.createdText}">03 Dec 2026, 10:15</td>
                             <td class="cell-actions">
                                 <div class="row-actions">
-                                    <a class="icon-action toggle" th:href="@{|/admin/accounts/users/${row.id}/edit|}"
+                                    <a class="icon-action toggle" th:href=" @{|${navBase}/accounts/users/${row.id}/edit|}"
                                        th:title="'Edit ' + ${row.username}" th:aria-label="'Edit ' + ${row.username}">
                                         <svg th:replace="~{fragments/layout :: icon('edit')}"></svg>
                                     </a>
 
                                     <!--/* Your own row offers Edit only: you can't lock or delete yourself. */-->
                                     <th:block th:unless="${row.self}">
-                                    <form th:action="@{|/admin/accounts/users/${row.id}/${row.locked ? 'unlock' : 'lock'}|}" method="post">
+                                    <form th:action="@{|${navBase}/accounts/users/${row.id}/${row.locked ? 'unlock' : 'lock'}|}" method="post">
                                         <button type="submit" class="icon-action toggle" th:classappend="${row.locked} ? 'is-on'"
                                                 th:title="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}"
                                                 th:aria-label="(${row.locked} ? 'Unlock ' : 'Lock ') + ${row.username}">
@@ -57,7 +57,7 @@
                                     </button>
 
                                     <dialog class="dialog" closedby="any" th:id="|del-${st.index}|" th:aria-labelledby="|del-${st.index}-title|">
-                                        <form class="dialog-body" method="post" th:action="@{|/admin/accounts/users/${row.id}/delete|}">
+                                        <form class="dialog-body" method="post" th:action="@{|${navBase}/accounts/users/${row.id}/delete|}">
                                             <h3 class="dialog-title" th:id="|del-${st.index}-title|">Delete this account?</h3>
                                             <p class="dialog-text">
                                                 <strong class="dialog-name" th:text="${row.username}">alice</strong>

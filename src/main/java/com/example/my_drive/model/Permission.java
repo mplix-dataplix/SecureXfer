@@ -3,6 +3,14 @@ package com.example.my_drive.model;
 import java.util.EnumSet;
 import java.util.Set;
 
+/**
+ * Everything a role can be allowed to do. Features check these, never role names.
+ * The name of a permission is also the authority Spring Security sees.
+ * The dashboard, My Drive and Profile are for everyone and need no permission.
+ *
+ * To protect a new feature: add a line here and guard the feature with it. Roles are then given
+ * the permission from the Roles screen, with no other code change.
+ */
 public enum Permission {
 
     VIEW_ADMIN_DASHBOARD("Admin dashboard", "See the system-wide dashboard instead of the personal one."),
@@ -24,6 +32,7 @@ public enum Permission {
     public String getLabel() { return label; }
     public String getDescription() { return description; }
 
+    /** The permission with this name, or null if there is none. */
     public static Permission parse(String name) {
         if (name == null) return null;
         try {
@@ -33,7 +42,7 @@ public enum Permission {
         }
     }
 
-
+    /** "A,B,C" as read from the database; names that no longer exist in the code are ignored. */
     public static Set<Permission> parseAll(String csv) {
         Set<Permission> result = EnumSet.noneOf(Permission.class);
         if (csv != null) {
