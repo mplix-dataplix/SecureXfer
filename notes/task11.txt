@@ -1,0 +1,74 @@
+Task 11 - Share event on clicking share
+
+Handling .evt
+1. The user clicks Share. ShareService.share() checks the request.
+2. It saves the share in the shares table as QUEUED.
+3. It writes one event file per share (a folder is one share, so one event).
+4. It hands the share to the background worker, and the page returns at once.
+5. The worker reads the event, copies the file or folder into the recipient's out folder, and marks the share SHARED.
+
+Setting: 
+app.share.event-dir in application.properties (value comes from SHARE_EVENT_DIR in env). 
+No path is written in the code. The app does not start if it is missing, cannot be written to, or is inside the storage folder. The folder is created if it does not exist.
+
+File name: 'share_<yyyyMMddTHHmmssSSS>_<uuid>.evt'. 
+The name is only a time and a random id, so no user text can change it and two shares never overwrite each other.
+
+Content of .evt files
+source=/home/reshma/storage/MyDriveStorage/alice/in/table.txt
+destination=/home/reshma/storage/MyDriveStorage/edward/out
+username=alice
+timestamp=2026-12-23T10:27:10.477+05:30
+
+
+The file is first written as '.tmp', flushed to disk, then renamed to '.evt'. A half-written '.evt' can never exist. 
+Leftover '.tmp' files are deleted at startup.
+
+If something goes wrong: if the event cannot be written, the queued share is removed and the user sees "Could not record the share." If the event is damaged or the copy fails, the share is removed  and the sender can share again. After a restart, shares still 'QUEUED' are matched to their event file and finished.
+Finished event files stay in the folder as a record.
+
+
+Scenarios tested:
+1. File sharing – Confirmed
+- .evt file created with all four fields.
+- Page returns immediately.
+- Recipient receives the file.
+2. Folder sharing – Confirmed
+- One .evt file created for the entire folder.
+- Recipient receives all files and subfolders.
+3. Event directory does not exist – Tested
+- Directory is automatically created at startup.
+4. Invalid event directory configuration – Tested
+- App refuses to start if the setting is missing, blank, or inside the storage directory.
+5. Event directory is not writable – Tested
+- Share is refused.
+- Queued database entry is removed.
+- No partial .evt file is created.
+6. 200 simultaneous shares – Tested
+- 200 unique event files are created.
+- No files are overwritten.
+7. Application crashes while writing an event – Tested
+- Incomplete .tmp file remains.
+- Leftover .tmp files are cleaned at startup.
+- Existing .evt files are preserved.
+8. Special characters in paths – Tested
+- Spaces, accents, =, backslashes, newlines, and ../ are read back correctly.
+9. Filename or location manipulation attempts – Tested
+- Usernames and paths cannot manipulate event filenames or locations.
+- Event filenames contain only timestamps and UUIDs.
+10. Missing or empty event fields – Tested
+- Events with missing or empty fields are rejected.
+- All four fields are validated when reading.
+11. Damaged or incomplete .evt file – Tested
+- Event is rejected and logged.
+- Corresponding share is removed.
+- Event is not retried indefinitely.
+12. Duplicate sharing or double-click – Tested on MariaDB
+- Duplicate share is rejected.
+- User receives "Already shared with that person."
+- Only one share entry and one event are created.
+13. Recipient account disabled – Completed
+- Share is refused.
+14. Same filename already exists in recipient's out folder – Completed
+- Both files are retained.
+- Each copied file receives its own timestamp prefix.

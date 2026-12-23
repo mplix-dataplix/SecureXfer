@@ -128,7 +128,7 @@ public class ShareService {
             try {
                 String destination = fileService.accountPaths(recipient.getUsername())[1];
                 eventName = eventStore.write(new ShareEvent(path, destination, owner.getUsername(),
-                        recipient.getUsername(), OffsetDateTime.now())).getFileName().toString();
+                        OffsetDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS))).getFileName().toString();
             } catch (IOException | RuntimeException e) {
                 log.error("Share event of {} to {} could not be written", path, recipient.getUsername(), e);
                 shareDAO.deleteQueued(recipient.getUsername(), path);

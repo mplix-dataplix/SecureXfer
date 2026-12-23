@@ -29,7 +29,7 @@ class ShareEventStoreTest {
     }
 
     private static ShareEvent event(String source) {
-        return new ShareEvent(source, "/data/bob/out", "alice", "bob", OffsetDateTime.now());
+        return new ShareEvent(source, "/data/bob/out", "alice", OffsetDateTime.now());
     }
 
     private static List<String> names(Path dir, String glob) throws IOException {
@@ -53,7 +53,6 @@ class ShareEventStoreTest {
         assertEquals(e.source(), store.read(file).source());
         assertEquals("/data/bob/out", store.read(file).destination());
         assertEquals("alice", store.read(file).username());
-        assertEquals("bob", store.read(file).recipient());
         assertEquals(e.timestamp().toInstant(), store.read(file).timestamp().toInstant());
         assertEquals(0, names(dir, "*.tmp").size());
     }
@@ -76,7 +75,7 @@ class ShareEventStoreTest {
     @Test
     void userTextCannotChangeTheFileNameOrPlace() throws Exception {
         ShareEventStore store = new ShareEventStore(newDir());
-        ShareEvent evil = new ShareEvent("/x", "/y", "../../evil", "../bob", OffsetDateTime.now());
+        ShareEvent evil = new ShareEvent("/x", "/y", "../../evil", OffsetDateTime.now());
         Path f = store.write(evil);
         assertEquals(store.directory(), f.getParent());
         assertFalse(f.getFileName().toString().contains("evil"));
@@ -111,12 +110,11 @@ class ShareEventStoreTest {
     void emptyOrMissingFieldIsNeverWritten() throws Exception {
         ShareEventStore store = new ShareEventStore(newDir());
         OffsetDateTime now = OffsetDateTime.now();
-        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("", "/d", "a", "b", now)));
-        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", null, "a", "b", now)));
-        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", "/d", "  ", "b", now)));
-        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", "/d", "a", "", now)));
-        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", "/d", "a", "b", null)));
-        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s\0x", "/d", "a", "b", now)));
+        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("", "/d", "a", now)));
+        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", null, "a", now)));
+        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", "/d", "  ", now)));
+        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s", "/d", "a", null)));
+        assertThrows(IllegalArgumentException.class, () -> store.write(new ShareEvent("/s\0x", "/d", "a", now)));
         assertEquals(0, names(store.directory(), "*").size());
     }
 
@@ -153,10 +151,10 @@ class ShareEventStoreTest {
         Path good = store.write(event("/data/alice/in/good.txt"));
         Path dir = store.directory();
         Files.writeString(dir.resolve("share_a.evt"), "");                                           // empty
-        Files.writeString(dir.resolve("share_b.evt"), "version=1\nsource=/s\n");                      // missing fields
+        Files.writeString(dir.resolve("share_b.evt"), "source=/s\n");                      // missing fields
         Files.writeString(dir.resolve("share_c.evt"), "garbage without equals sign\n");
-        Files.writeString(dir.resolve("share_d.evt"), "version=2\nsource=/s\ndestination=/d\nusername=a\nrecipient=b\ntimestamp=2026-01-01T00:00:00Z\n");
-        Files.writeString(dir.resolve("share_e.evt"), "version=1\nsource=/s\ndestination=/d\nusername=a\nrecipient=b\ntimestamp=yesterday\n");
+        Files.writeString(dir.resolve("share_d.evt"), "source=/s\ndestination=/d\ntimestamp=2026-01-01T00:00:00Z\n");   // no username
+        Files.writeString(dir.resolve("share_e.evt"), "source=/s\ndestination=/d\nusername=a\ntimestamp=yesterday\n");
         Files.write(dir.resolve("share_f.evt"), new byte[]{(byte) 0xff, (byte) 0xfe, 0x00, (byte) 0x80});
         for (String bad : List.of("share_a.evt", "share_b.evt", "share_c.evt", "share_d.evt", "share_e.evt", "share_f.evt")) {
             assertThrows(InvalidEventException.class, () -> store.read(dir.resolve(bad)));
@@ -165,7 +163,7 @@ class ShareEventStoreTest {
         var index = store.index(damaged);
         assertEquals(6, damaged.size());
         assertEquals(1, index.size());
-        assertEquals(good, index.get(ShareEventStore.key("bob", "/data/alice/in/good.txt")));
+        assertEquals(good, index.get(ShareEventStore.key("/data/bob/out", "/data/alice/in/good.txt")));
     }
 
     @Test

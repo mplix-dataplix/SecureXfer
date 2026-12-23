@@ -26,11 +26,8 @@ import java.util.UUID;
  */
 public final class ShareEventStore {
 
-    public static final String VERSION = "1";
-
-    /** What one share event says. Dates are ISO-8601 with offset. */
-    public record ShareEvent(String source, String destination, String username, String recipient,
-                             OffsetDateTime timestamp) { }
+    /** What one share event says: where from, where to, who shares, when. The date is ISO-8601 with offset. */
+    public record ShareEvent(String source, String destination, String username, OffsetDateTime timestamp) { }
 
     /** The file exists but is damaged or incomplete. */
     public static class InvalidEventException extends IOException {
@@ -100,8 +97,7 @@ public final class ShareEventStore {
             if (eq <= 0) throw new InvalidEventException("Bad line: " + line);
             v.put(line.substring(0, eq), unescape(line.substring(eq + 1)));
         }
-        if (!VERSION.equals(v.get("version"))) throw new InvalidEventException("Unknown version");
-        for (String key : List.of("source", "destination", "username", "recipient", "timestamp")) {
+        for (String key : List.of("source", "destination", "username", "timestamp")) {
             String s = v.get(key);
             if (s == null || s.isBlank()) throw new InvalidEventException("Missing " + key);
         }
@@ -111,17 +107,17 @@ public final class ShareEventStore {
         } catch (RuntimeException ex) {
             throw new InvalidEventException("Bad timestamp");
         }
-        return new ShareEvent(v.get("source"), v.get("destination"), v.get("username"), v.get("recipient"), when);
+        return new ShareEvent(v.get("source"), v.get("destination"), v.get("username"), when);
     }
 
-    /** Finds each readable event by "recipient NUL source". Damaged files are added to damagedOut. */
+    /** Finds each readable event by "destination NUL source". Damaged files are added to damagedOut. */
     public Map<String, Path> index(List<Path> damagedOut) {
         Map<String, Path> found = new HashMap<>();
         try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.evt")) {
             for (Path f : files) {
                 try {
                     ShareEvent e = read(f);
-                    found.put(key(e.recipient(), e.source()), f);
+                    found.put(key(e.destination(), e.source()), f);
                 } catch (IOException bad) {
                     damagedOut.add(f);
                 }
@@ -132,8 +128,8 @@ public final class ShareEventStore {
         return found;
     }
 
-    public static String key(String recipient, String source) {
-        return recipient + '\0' + source;
+    public static String key(String destination, String source) {
+        return destination + '\0' + source;
     }
 
     /* ------------------------------------------------------------------ helpers */
@@ -146,18 +142,16 @@ public final class ShareEventStore {
 
     private static void check(ShareEvent e) {
         if (e == null) throw new IllegalArgumentException("No event");
-        for (String s : new String[]{e.source(), e.destination(), e.username(), e.recipient()}) {
+        for (String s : new String[]{e.source(), e.destination(), e.username()}) {
             if (s == null || s.isBlank() || s.indexOf('\0') >= 0) throw new IllegalArgumentException("Event field is empty");
         }
         if (e.timestamp() == null) throw new IllegalArgumentException("Event has no timestamp");
     }
 
     private static String render(ShareEvent e) {
-        return "version=" + VERSION + "\n"
-                + "source=" + escape(e.source()) + "\n"
+        return "source=" + escape(e.source()) + "\n"
                 + "destination=" + escape(e.destination()) + "\n"
                 + "username=" + escape(e.username()) + "\n"
-                + "recipient=" + escape(e.recipient()) + "\n"
                 + "timestamp=" + DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(e.timestamp()) + "\n";
     }
 

@@ -60,9 +60,18 @@ public class ShareQueue {
         Map<String, Path> events = eventStore.index(damaged);
         damaged.forEach(f -> log.error("Damaged share event {} was skipped", f.getFileName()));
         shareDAO.findQueued().forEach(ref -> {
-            Path event = events.get(ShareEventStore.key(ref.recipient(), ref.filename()));
+            Path event = events.get(ShareEventStore.key(outFolderOf(ref.recipient()), ref.filename()));
             submit(ref.recipient(), ref.filename(), event == null ? null : event.getFileName().toString());
         });
+    }
+
+    /** The recipient's out folder, as written in the event's destination ("" if the account is gone). */
+    private String outFolderOf(String recipient) {
+        try {
+            return fileService.accountPaths(recipient)[1];
+        } catch (RuntimeException e) {
+            return "";
+        }
     }
 
     @PreDestroy
