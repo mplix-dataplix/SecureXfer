@@ -37,7 +37,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -156,6 +158,64 @@ public class DriveController {
         }
         return "redirect:" + Area.base() + "/drive/share";
     }
+    /* ------------------------------------------------------------ share several items */
+
+    /** The page that asks who to share the ticked files and folders with. */
+    @GetMapping("/share-selected")
+    public String shareSelectedPage(Authentication authentication, HttpServletRequest request,
+                                    @RequestParam(defaultValue = "") String path,
+                                    Model model, RedirectAttributes redirect) {
+        String userId = userId(authentication);
+        List<String> files = values(request, "files");
+        List<String> folders = values(request, "folders");
+        if (files.size() + folders.size() > ShareService.MAX_BATCH) {
+            redirect.addFlashAttribute("error", "Select at most " + ShareService.MAX_BATCH + " items at once.");
+            return backTo(redirect, path);
+        }
+        List<DriveItem> targets = new ArrayList<>();
+        int skipped = 0;
+        for (String file : new LinkedHashSet<>(files)) {
+            DriveItem item = shareService.describeTarget(userId, file, null);
+            if (item == null) skipped++; else targets.add(item);
+        }
+        for (String folder : new LinkedHashSet<>(folders)) {
+            DriveItem item = shareService.describeTarget(userId, null, folder);
+            if (item == null) skipped++; else targets.add(item);
+        }
+        if (targets.isEmpty()) {
+            redirect.addFlashAttribute("error", "Nothing to share there.");
+            return backTo(redirect, path);
+        }
+        model.addAttribute("targets", targets);
+        model.addAttribute("skipped", skipped);
+        model.addAttribute("recipients", userService.otherUsers(userId));
+        model.addAttribute("back", path);
+        return "share-selected";
+    }
+
+    /** Shares every ticked item with one person: one share and one event file per item. */
+    @PostMapping("/share-selected")
+    public String shareSelected(Authentication authentication, HttpServletRequest request,
+                                @RequestParam(defaultValue = "") String recipientId,
+                                @RequestParam(defaultValue = "") String path, RedirectAttributes redirect) {
+        ShareService.Batch result = shareService.shareMany(userId(authentication),
+                values(request, "files"), values(request, "folders"), recipientId);
+        int queued = result.queued();
+        if (queued > 0) {
+            redirect.addFlashAttribute("notice", "Queued " + queued + (queued == 1 ? " item" : " items") + " for sharing.");
+        }
+        List<String> problems = result.problems();
+        if (!problems.isEmpty()) {
+            int n = problems.size();
+            String shown = String.join(" ", problems.subList(0, Math.min(3, n)));
+            redirect.addFlashAttribute("error", (queued == 0 && n == 1 ? "" : n + (n == 1 ? " item" : " items") + " could not be shared. ")
+                    + shown + (n > 3 ? " (and " + (n - 3) + " more)" : ""));
+        } else if (queued == 0) {
+            redirect.addFlashAttribute("error", "Nothing was selected.");
+        }
+        return backTo(redirect, path);
+    }
+
     @PostMapping("/files")
     public String uploadFiles(Authentication authentication, HttpServletRequest request,
                               @RequestParam(name = "files", required = false) List<MultipartFile> files,

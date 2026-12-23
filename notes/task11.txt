@@ -33,42 +33,67 @@ Scenarios tested:
 - .evt file created with all four fields.
 - Page returns immediately.
 - Recipient receives the file.
+
 2. Folder sharing – Confirmed
 - One .evt file created for the entire folder.
 - Recipient receives all files and subfolders.
+
 3. Event directory does not exist – Tested
 - Directory is automatically created at startup.
+
 4. Invalid event directory configuration – Tested
 - App refuses to start if the setting is missing, blank, or inside the storage directory.
+
 5. Event directory is not writable – Tested
 - Share is refused.
 - Queued database entry is removed.
 - No partial .evt file is created.
+
 6. 200 simultaneous shares – Tested
 - 200 unique event files are created.
 - No files are overwritten.
+
 7. Application crashes while writing an event – Tested
 - Incomplete .tmp file remains.
 - Leftover .tmp files are cleaned at startup.
 - Existing .evt files are preserved.
+
 8. Special characters in paths – Tested
 - Spaces, accents, =, backslashes, newlines, and ../ are read back correctly.
+
 9. Filename or location manipulation attempts – Tested
 - Usernames and paths cannot manipulate event filenames or locations.
 - Event filenames contain only timestamps and UUIDs.
+
 10. Missing or empty event fields – Tested
 - Events with missing or empty fields are rejected.
 - All four fields are validated when reading.
+
 11. Damaged or incomplete .evt file – Tested
 - Event is rejected and logged.
 - Corresponding share is removed.
 - Event is not retried indefinitely.
+
 12. Duplicate sharing or double-click – Tested on MariaDB
 - Duplicate share is rejected.
 - User receives "Already shared with that person."
 - Only one share entry and one event are created.
+
 13. Recipient account disabled – Completed
 - Share is refused.
+
 14. Same filename already exists in recipient's out folder – Completed
 - Both files are retained.
 - Each copied file receives its own timestamp prefix.
+
+15. Three files to one person	- Completed
+-3 rows, 3 events with different names
+-3 copies in the recipient's out folder
+
+16. Files and folders ticked together   -Completed	
+-Each is its own share and event	
+
+17.	An item was already shared with that person   -Completed	
+-Refused before any event is written
+-Others go ahead	 
+

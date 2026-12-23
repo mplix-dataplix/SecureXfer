@@ -22,8 +22,11 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Sharing, on top of the two audit tables:
@@ -144,6 +147,66 @@ public class ShareService {
         } catch (IllegalArgumentException | IOException e) {
             return "Folder not found.";
         }
+    }
+
+    //multiple files or folders
+    
+    public static final int MAX_BATCH = 100;
+    public record Batch(int queued, List<String> problems) { }
+
+    public Batch shareMany(String ownerId, List<String> files, List<String> folders, String recipientId) {
+        Set<String> fileIds = clean(files);
+        Set<String> folderPaths = clean(folders);
+        if (fileIds.size() + folderPaths.size() > MAX_BATCH) {
+            return new Batch(0, List.of("Select at most " + MAX_BATCH + " items at once."));
+        }
+        String problem = recipientProblem(ownerId, recipientId);      // the same for every item, so said once
+        if (problem != null) return new Batch(0, List.of(problem));
+
+        List<String> problems = new ArrayList<>();
+        int queued = 0;
+        for (String id : fileIds) {
+            String error = shareOne(ownerId, id, null, recipientId, problems);
+            if (error == null) queued++;
+        }
+        for (String path : folderPaths) {
+            String error = shareOne(ownerId, null, path, recipientId, problems);
+            if (error == null) queued++;
+        }
+        return new Batch(queued, problems);
+    }
+
+    /** One item of a batch. Returns null when it was queued; otherwise adds "name: reason" to problems. */
+    private String shareOne(String ownerId, String file, String folder, String recipientId, List<String> problems) {
+        String label = "An item";
+        try {
+            DriveItem item = describeTarget(ownerId, file, folder);
+            if (item != null) label = item.getName();
+            String error = share(ownerId, file, folder, recipientId);
+            if (error != null) problems.add(label + ": " + error);
+            return error;
+        } catch (RuntimeException e) {
+            log.error("Sharing {} failed unexpectedly", label, e);
+            String error = "Could not be shared.";
+            problems.add(label + ": " + error);
+            return error;
+        }
+    }
+
+    private static Set<String> clean(List<String> values) {
+        Set<String> out = new LinkedHashSet<>();
+        if (values != null) values.stream().filter(v -> v != null && !v.isBlank()).forEach(out::add);
+        return out;
+    }
+
+    private String recipientProblem(String ownerId, String recipientId) {
+        if (recipientId == null || recipientId.isBlank()) return "Choose who to share with.";
+        if (recipientId.equals(ownerId)) return "You can't share with yourself.";
+        if (userDAO.findById(ownerId) == null) return "Unknown account.";
+        User recipient = userDAO.findById(recipientId);
+        if (recipient == null) return "That account no longer exists.";
+        if (!recipient.isEnabled()) return "That account is disabled, so nothing can be shared with it.";
+        return null;
     }
 
     /* ------------------------------------------------ history pages */

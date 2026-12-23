@@ -239,6 +239,11 @@
             <label class="bulk-all"><input type="checkbox" id="bulkAll" autocomplete="off"> <span><strong id="bulkSelected">0</strong> selected</span></label>
             <span class="bulk-sep" aria-hidden="true"></span>
             <button type="button" class="bulk-action" data-bulk-clear>Cancel</button>
+            <button type="submit" id="bulkShare" class="bulk-action bulk-share" form="bulkDelete" formmethod="get"
+                    th:formaction="@{${drive + '/share-selected'}}" disabled>
+                <svg th:replace="~{fragments/layout :: icon('share')}"></svg>
+                Share
+            </button>
             <button type="button" id="bulkButton" class="bulk-action bulk-delete" data-dialog-open="bulkDialog" disabled>
                 <svg th:replace="~{fragments/layout :: icon('trash')}"></svg>
                 Delete

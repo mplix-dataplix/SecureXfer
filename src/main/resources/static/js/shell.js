@@ -45,6 +45,8 @@
         all.checked = count > 0 && count === shown.length;
         all.indeterminate = count > 0 && count < shown.length;
         $('bulkButton').disabled = count === 0;
+        const share = $('bulkShare');
+        if (share) share.disabled = count === 0;
         $('bulkCount').textContent = count;
         $('bulkSelected').textContent = count;
     }
@@ -363,7 +365,11 @@ async function findConflicts(uploadUrl, parentKey, items) {
             enqueue(form);
         } else if (running && form.matches('form[data-soft]')) {
             e.preventDefault();
-            show(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)) }, true);
+            const by = e.submitter;
+            const action = by?.formAction || form.action;
+            const data = new URLSearchParams(new FormData(form));
+            if ((by?.formMethod || form.method).toLowerCase() === 'get') show(action + (action.includes('?') ? '&' : '?') + data, undefined, true);
+            else show(action, { method: 'POST', body: data }, true);
         }
     });
 

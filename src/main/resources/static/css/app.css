@@ -1161,6 +1161,10 @@ main:has(.bulk-check:checked) .bulk-bar { display: flex; }
 }
 .bulk-action:hover { background: rgba(255, 255, 255, .12); }
 .bulk-action:focus-visible, .bulk-all input:focus-visible { outline-color: #fff; }
+.bulk-share { background: #fff; color: var(--dark); }
+.bulk-share:hover { background: var(--soft-2); }
+.bulk-share:disabled { opacity: .55; cursor: default; }
+.bulk-share .ico { width: 1rem; height: 1rem; }
 .bulk-delete { background: #fff; color: var(--danger); }
 .bulk-delete:hover { background: var(--danger-bg); }
 .bulk-delete .ico { width: 1rem; height: 1rem; }
@@ -1168,3 +1172,10 @@ main:has(.bulk-check:checked) .bulk-bar { display: flex; }
 .badge-list { display: flex; flex-wrap: wrap; gap: .4rem; }
 .roles-table .name-text { white-space: nowrap; }
 @container (max-width: 47.99rem) { .roles-table .badge-list { justify-content: flex-end; } }
+/* Share selected: the list of what is about to be shared */
+.share-items { margin: .4rem 0 1.3rem; padding: 0; list-style: none; max-height: 16rem; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.share-items li { display: flex; align-items: center; gap: .6rem; padding: .55rem .8rem; border-bottom: 1px solid var(--line); min-width: 0; }
+.share-items li:last-child { border-bottom: 0; }
+.share-items .ico { flex: none; width: 1.1rem; height: 1.1rem; }
+.share-items strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.share-items small { margin-left: auto; flex: none; color: var(--ink-3); }
