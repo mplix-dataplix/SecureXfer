@@ -25,7 +25,7 @@
             <span class="stat-note">Stored successfully</span>
         </a>
 
-        <a class="stat-tile stat-queued" th:classappend="${stats.queued == 0} ? 'is-zero'" h:href="${perms.contains('VIEW_SHARE_REPORTS')} ? @{|${base}/share-reports|}">
+        <a class="stat-tile stat-queued" th:classappend="${stats.queued == 0} ? 'is-zero'" th:href="${perms.contains('VIEW_SHARE_REPORTS')} ? @{|${base}/share-reports|}">
             <span class="stat-top">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('archive')}"></svg></span>
                 <span class="stat-go" th:if="${perms.contains('VIEW_SHARE_REPORTS')}"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>
@@ -35,7 +35,7 @@
             <span class="stat-note">Waiting to be shared</span>
         </a>
 
-        <a class="stat-tile stat-done" th:classappend="${stats.completed == 0} ? 'is-zero'" h:href="${perms.contains('VIEW_SHARE_REPORTS')} ? @{|${base}/share-reports|}">
+        <a class="stat-tile stat-done" th:classappend="${stats.completed == 0} ? 'is-zero'" th:href="${perms.contains('VIEW_SHARE_REPORTS')} ? @{|${base}/share-reports|}">
             <span class="stat-top">
                 <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('check')}"></svg></span>
                 <span class="stat-go" th:if="${perms.contains('VIEW_SHARE_REPORTS')}"><svg th:replace="~{fragments/layout :: icon('chevron-right')}"></svg></span>

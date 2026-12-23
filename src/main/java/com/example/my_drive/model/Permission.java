@@ -14,6 +14,8 @@ import java.util.Set;
 public enum Permission {
 
     VIEW_ADMIN_DASHBOARD("Admin dashboard", "See the system-wide dashboard instead of the personal one."),
+    VIEW_DASHBOARD_WIDGETS("Dashboard widgets", "See product information and live system cards on the admin dashboard. "
+            + "Admin and super admin have it by default; a super admin can remove it from the admin role."),
     USE_AUTO_FOLDER("Auto folder", "Get the auto folder in My Drive."),
     VIEW_UPLOAD_HISTORY("Upload history", "See the upload history of every user."),
     VIEW_SHARE_REPORTS("Share reports", "See every share on the system."),

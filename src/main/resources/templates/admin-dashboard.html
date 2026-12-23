@@ -5,53 +5,58 @@
 <th:block th:replace="~{fragments/layout :: shell('dashboard')}"></th:block>
 <main class="content">
     <div class="container">
-        <h1 class="page-title">Hello, <span th:text="${username}">admin</span></h1>
+        <header class="dash-head">
+            <h1 class="page-title">Dashboard</h1>
+            <p class="widget-muted" th:text="${today}">Wednesday, 23 December</p>
+        </header>
 
-        <section class="card hero">
-            <div class="hero-copy">
-                <a class="btn btn-primary btn-lg card-action" th:href="@{|${navBase}/drive|}">Open My Drive</a>
-            </div>
-            <div class="hero-art" aria-hidden="true">
-                <span class="folder-art"><b></b><i></i></span>
-                <span class="folder-art brass"><b></b><i></i></span>
-                <span class="folder-art deep"><b></b><i></i></span>
-            </div>
-        </section>
+        <p class="widget-state is-error" role="alert" th:if="${kpiError}">The summary figures could not be loaded. Reload the page to try again.</p>
+        <!--/* Same tiles, icons and type as "File activity" (fragments/stats). */-->
+        <div class="stat-grid kpi-row" th:if="${kpis != null}">
+            <section class="stat-tile" th:each="k : ${kpis}"
+                     th:classappend="${k.icon() == 'upload' ? 'stat-uploaded' : (k.icon() == 'folder' ? 'stat-queued' : (k.icon() == 'check' ? 'stat-done' : 'stat-total'))}">
+                <span class="stat-top">
+                    <span class="card-icon"><svg th:replace="~{fragments/layout :: icon(${k.icon()})}"></svg></span>
+                    <span class="badge" th:if="${k.change() != null}" th:classappend="${k.down()} ? 'danger' : 'ok'" th:text="${k.change()}">+2.5%</span>
+                </span>
+                <span class="stat-number" th:text="${k.value()}">24</span>
+                <span class="stat-label" th:text="${k.title()}">Total users</span>
+                <span class="stat-note" th:text="${k.note()}">1 locked</span>
+            </section>
+        </div>
 
-        <th:block th:replace="~{fragments/stats :: fileStats(${stats}, ${navBase})}"></th:block>
-        <h2 class="section-title">Jump to</h2>
-        <nav class="quick-grid" aria-label="Quick links">
-            <a class="quick-tile" th:if="${perms.contains('VIEW_UPLOAD_HISTORY')}" 
-            th:href="@{|${navBase}/uploads|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('upload')}"></svg></span>
-                <span>Upload history</span>
-            </a>
-            <a class="quick-tile" 
-            th:if="${perms.contains('VIEW_SHARE_REPORTS')}"  th:href="@{|${navBase}/share-reports|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('chart')}"></svg></span>
-                <span>Share reports</span>
-            </a>
-            <a class="quick-tile" th:if="${perms.contains('MANAGE_USERS')}"        th:href="@{|${navBase}/accounts|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('users')}"></svg></span>
-                <span>Add user</span>
-            </a>
-            <a class="quick-tile" th:if="${perms.contains('RESET_PASSWORDS')}"     th:href="@{|${navBase}/accounts/reset-password|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('key')}"></svg></span>
-                <span>Reset password</span>
-            </a>
-            <a class="quick-tile" th:if="${perms.contains('MANAGE_USERS')}"        th:href="@{|${navBase}/accounts/users|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('edit')}"></svg></span>
-                <span>User Management</span>
-            </a>
-            <a class="quick-tile" th:if="${perms.contains('MANAGE_ROLES')}" th:href="@{|${navBase}/roles|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
-                <span>Roles</span>
-            </a>
-            <a class="quick-tile" th:href="@{|${navBase}/profile|}">
-                <span class="card-icon"><svg th:replace="~{fragments/layout :: icon('lock')}"></svg></span>
-                <span>Profile management</span>
-            </a>
-        </nav>
+        <!--/* Without the "Dashboard widgets" permission: the person's own file figures only. */-->
+        <th:block th:unless="${perms.contains('VIEW_DASHBOARD_WIDGETS')}">
+            <th:block th:replace="~{fragments/stats :: fileStats(${stats}, ${navBase})}"></th:block>
+        </th:block>
+
+        <!--/* Each card loads on its own (shell.js). */-->
+        <th:block th:if="${perms.contains('VIEW_DASHBOARD_WIDGETS')}">
+            <svg class="art-defs" aria-hidden="true">
+                <defs>
+                    <pattern id="stripes" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                        <rect width="7" height="7" fill="#5b8dea"></rect><rect width="3" height="7" fill="#2f6fe4"></rect>
+                    </pattern>
+                    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#b45309" stop-opacity=".3"></stop>
+                        <stop offset="1" stop-color="#b45309" stop-opacity="0"></stop>
+                    </linearGradient>
+                </defs>
+            </svg>
+            <div class="bento">
+                <th:block th:replace="~{fragments/widgets :: card('w-health', 'System health', 'health', 30)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-users', 'People signed in', 'users', 30)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-transfers', 'Transfers', 'transfers', 30)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-locked', 'Locked accounts', 'locked', 60)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-versions', 'Software versions', 'versions', 0)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-product', 'Product information', 'product', 0)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-customer', 'Customers', 'customer', 0)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-trend', 'Uploads per day', 'trend', 0)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-volume', 'Data uploaded (MB)', 'volume', 0)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-recent', 'Recent uploads', 'recent', 60)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-top', 'Top uploaders', 'uploaders', 0)}"></th:block>
+            </div>
+        </th:block>
     </div>
 </main>
 </body>

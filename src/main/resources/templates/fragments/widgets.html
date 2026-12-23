@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<body>
+
+<!--/* The frame of one dashboard card on the page. It starts out as "Loading"; shell.js then fetches the card's own
+       content from /{area}/dashboard/widgets/<name> and puts it in .widget-body. refresh = seconds between
+       automatic reloads, 0 = only when the person clicks Refresh. */-->
+<section th:fragment="card(id, title, name, refresh)" class="card widget" data-widget aria-busy="true"
+         th:data-src="@{|${navBase}/dashboard/widgets/${name}|}" th:data-refresh="${refresh}" th:aria-labelledby="${id}">
+    <h3 class="widget-title" th:id="${id}" th:text="${title}">Card</h3>
+    <div class="widget-body" aria-live="polite">
+        <div class="widget-loading" role="status">
+            <span class="skeleton-line"></span><span class="skeleton-line short"></span><span class="skeleton-line"></span>
+            <span class="widget-sr">Loading…</span>
+        </div>
+    </div>
+    <noscript><p class="widget-state">Turn on JavaScript to see this card.</p></noscript>
+</section>
+
+<!--/* Shared states. */-->
+<p th:fragment="problem(text)" class="widget-state is-error" role="alert">
+    <span th:text="${text}">Could not load.</span>
+    <button type="button" class="widget-retry" data-reload>Try again</button>
+</p>
+<p th:fragment="nothing(text)" class="widget-state">
+    <span th:text="${text}">Nothing here yet.</span>
+    <button type="button" class="widget-retry" data-reload>Refresh</button>
+</p>
+<p th:fragment="foot(w)" class="widget-foot">
+    <span>Updated <time th:text="${w.updated()}">10:32:05</time></span>
+    <button type="button" class="widget-retry" data-reload>Refresh</button>
+</p>
+
+<!--/* ---------------------------------------------------------------- product information (database) */-->
+<th:block th:fragment="product">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Product information could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No product information has been added yet.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <div class="widget-scroll">
+            <table class="widget-table">
+                <thead><tr><th>Service tag</th><th>Maker and model</th><th>Serial number</th><th>Software</th></tr></thead>
+                <tbody>
+                    <tr th:each="p : ${w.data()}">
+                        <td><strong th:text="${p.serviceTag()}">ST-1001</strong></td>
+                        <td><span th:text="${p.maker()}">Dell</span> <span class="widget-muted" th:text="${p.model()}">PowerEdge R750</span></td>
+                        <td class="widget-mono" th:text="${p.serialNumber()}">SN-0001</td>
+                        <td><span class="badge" th:text="${p.softwareVersion()}">4.2.1</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- customer (same table, other columns) */-->
+<th:block th:fragment="customer">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Customer details could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No customers have been added yet.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <ul class="widget-list">
+            <li th:each="p : ${w.data()}">
+                <span class="widget-line">
+                    <strong th:text="${p.customer()}">Northwind Traders</strong>
+                    <span class="badge" th:text="${p.serviceTag()}">ST-1001</span>
+                </span>
+                <span class="widget-muted" th:text="${p.customerAddress()}">12 Residency Road</span>
+            </li>
+        </ul>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- software versions */-->
+<th:block th:fragment="versions">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Software versions could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No product information has been added yet.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <div class="pie-row">
+            <svg class="pie" viewBox="0 0 32 32" role="img" aria-label="Machines by software version">
+                <circle th:each="v, i : ${w.data()}" cx="16" cy="16" r="7.96" pathLength="100"
+                        th:classappend="|slice-${i.index % 5}|"
+                        th:attr="stroke-dasharray=|${v.share()} ${100 - v.share()}|,stroke-dashoffset=${25 - v.start()}">
+                    <title th:text="|${v.version()}: ${v.count()}|">4.2.1: 2</title>
+                </circle>
+            </svg>
+            <ul class="pie-key">
+                <li th:each="v, i : ${w.data()}">
+                    <span class="pie-dot" th:classappend="|slice-${i.index % 5}|"></span>
+                    <span th:text="${v.version()}">4.2.1</span>
+                    <strong th:text="|${v.count()} (${#numbers.formatDecimal(v.share(), 1, 0)}%)|">2 (40%)</strong>
+                </li>
+            </ul>
+        </div>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- system health */-->
+<th:block th:fragment="health">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('System health could not be read.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No health readings are available on this server.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <div class="meter-row" th:each="m : ${w.data().meters()}">
+            <span class="meter-head">
+                <span th:text="${m.label()}">CPU</span>
+                <strong th:text="${m.known()} ? ${m.percent()} + '%' : '–'">42%</strong>
+            </span>
+            <meter th:if="${m.known()}" min="0" max="100" low="75" high="90" optimum="0"
+                   th:value="${m.percent()}" th:attr="aria-label=${m.label() + ' use'}">42%</meter>
+            <span class="widget-muted" th:text="${m.detail()}">8 cores</span>
+        </div>
+        <p class="widget-muted widget-line">Running for <strong th:text="${w.data().uptime()}">3 d 4 h</strong></p>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- signed-in people */-->
+<th:block th:fragment="users">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Signed-in people could not be counted.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No one is active right now.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <p class="widget-big"><span th:text="${w.data().count()}">3</span>
+            <small th:text="${w.data().count() == 1 ? 'person signed in' : 'people signed in'}">people signed in</small></p>
+        <p class="widget-muted">Active in the last few minutes.</p>
+        <p class="user-badges">
+            <span class="badge" th:each="n : ${w.data().names()}" th:text="${n}">alice</span>
+            <span class="widget-muted" th:if="${w.data().more() > 0}" th:text="|+ ${w.data().more()} more|">+ 2 more</span>
+        </p>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- uploads, last 7 days (plain SVG, no script) */-->
+<th:block th:fragment="trend">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('The upload chart could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No uploads in the last 30 days.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <div class="periods">
+            <input type="radio" name="up" id="up-w" class="pick-week" checked><label for="up-w">Weekly</label>
+            <input type="radio" name="up" id="up-m" class="pick-month"><label for="up-m">Monthly</label>
+            <div th:each="c, i : ${ {w.data().week(), w.data().month()} }" th:classappend="${i.first} ? 'view-week' : 'view-month'">
+        <svg class="chart" viewBox="0 0 560 216" role="img" th:attr="aria-label=${c.summary()}">
+            <g th:each="t : ${c.ticks()}">
+                <line class="rule" x1="44" x2="550" th:attr="y1=${t.y()},y2=${t.y()}"></line>
+                <text text-anchor="end" x="36" th:attr="y=${t.y() + 4}" th:text="${t.label()}">0</text>
+            </g>
+            <g th:each="p : ${c.points()}">
+                <title th:text="${p.tip()}">23 Dec: 4</title>
+                <rect class="track" rx="3" y="14" th:attr="x=${p.x()},width=${c.barWidth()},height=${c.trackHeight()}"></rect>
+                <rect fill="url(#stripes)" rx="3" th:attr="x=${p.x()},y=${p.y()},width=${c.barWidth()},height=${p.height()}"></rect>
+                <text text-anchor="middle" y="209" th:attr="x=${p.cx()}" th:text="${p.label()}">Wed</text>
+            </g>
+        </svg>
+        <p class="widget-muted" th:text="${c.summary()}">12 in the last 7 days</p>
+            </div>
+        </div>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<th:block th:fragment="volume">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('The data chart could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No uploads in the last 30 days.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <div class="periods">
+            <input type="radio" name="vol" id="vol-w" class="pick-week" checked><label for="vol-w">Weekly</label>
+            <input type="radio" name="vol" id="vol-m" class="pick-month"><label for="vol-m">Monthly</label>
+            <div th:each="c, i : ${ {w.data().week(), w.data().month()} }" th:classappend="${i.first} ? 'view-week' : 'view-month'">
+        <svg class="chart" viewBox="0 0 560 216" role="img" th:attr="aria-label=${c.summary()}">
+            <g th:each="t : ${c.ticks()}">
+                <line class="rule" x1="44" x2="550" th:attr="y1=${t.y()},y2=${t.y()}"></line>
+                <text text-anchor="end" x="36" th:attr="y=${t.y() + 4}" th:text="${t.label()}">0</text>
+            </g>
+            <path fill="url(#fade)" th:attr="d=${c.area()}"></path>
+            <path class="curve" th:attr="d=${c.line()}"></path>
+            <g th:each="p : ${c.points()}">
+                <title th:text="${p.tip()}">23 Dec: 4</title>
+                <circle class="dot" r="4" th:attr="cx=${p.cx()},cy=${p.y()}"></circle>
+                <text text-anchor="middle" y="209" th:attr="x=${p.cx()}" th:text="${p.label()}">Wed</text>
+            </g>
+        </svg>
+        <p class="widget-muted" th:text="${c.summary()}">12 in the last 7 days</p>
+            </div>
+        </div>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<th:block th:fragment="uploaders">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Top uploaders could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No uploads in the last 30 days.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <div class="periods">
+            <input type="radio" name="top" id="top-w" class="pick-week" checked><label for="top-w">Weekly</label>
+            <input type="radio" name="top" id="top-m" class="pick-month"><label for="top-m">Monthly</label>
+            <div th:each="rows, i : ${ {w.data().week(), w.data().month()} }" th:classappend="${i.first} ? 'view-week' : 'view-month'">
+                <table class="widget-table">
+                    <thead><tr><th>User</th><th>Files</th><th>Total size</th></tr></thead>
+                    <tbody>
+                        <tr th:each="u : ${rows}">
+                            <td th:text="${u.name()}">alice</td>
+                            <td th:text="${u.files()}">12</td>
+                            <td th:text="${u.size()}">4 MB</td>
+                        </tr>
+                        <tr th:if="${rows.isEmpty()}"><td colspan="3">No uploads this week.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- recent uploads */-->
+<th:block th:fragment="recent">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Recent uploads could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('Nothing has been uploaded yet.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <a class="view-all" href="uploads" th:if="${perms != null and perms.contains('VIEW_UPLOAD_HISTORY')}">View all</a>
+        <ul class="widget-list rows">
+            <li th:each="u : ${w.data()}">
+                <strong class="widget-name" th:text="${u.name()}" th:title="${u.name()}">report.pdf</strong>
+                <span class="widget-muted" th:text="${u.user()}">alice</span>
+                <span class="widget-muted" th:text="${u.size()}" th:title="${u.when()}">1.2 MB</span>
+                <span class="badge" th:classappend="${u.badge()}" th:text="${u.status()}">Uploaded</span>
+            </li>
+        </ul>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- transfers (every share) */-->
+<th:block th:fragment="transfers">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Transfers could not be counted.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('Nothing has been shared yet.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <p class="widget-big"><span th:text="${w.data().queued()}">2</span> <small>queued</small></p>
+        <p class="widget-big"><span th:text="${w.data().completed()}">14</span> <small>completed</small></p>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+<!--/* ---------------------------------------------------------------- locked accounts */-->
+<th:block th:fragment="locked">
+    <th:block th:if="${w.state() == 'error'}"><th:block th:replace="~{:: problem('Locked accounts could not be loaded.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'empty'}"><th:block th:replace="~{:: nothing('No accounts are locked.')}"></th:block></th:block>
+    <th:block th:if="${w.state() == 'ok'}">
+        <p class="widget-big"><span th:text="${w.data().count()}">1</span> <small>locked</small></p>
+        <p class="user-badges">
+            <span class="badge" th:each="n : ${w.data().names()}" th:text="${n}">alice</span>
+            <span class="widget-muted" th:if="${w.data().more() > 0}" th:text="|+ ${w.data().more()} more|">+ 2 more</span>
+        </p>
+        <th:block th:replace="~{:: foot(${w})}"></th:block>
+    </th:block>
+</th:block>
+
+</body>
+</html>

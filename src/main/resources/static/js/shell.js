@@ -3,6 +3,47 @@
 
     const $ = (id) => document.getElementById(id);
 
+    /* ------------------------------------------------ dashboard cards */
+    // Every <section data-widget data-src="..."> loads its own HTML, so a slow or failing card never breaks the page.
+    // data-refresh="30" reloads it every 30 seconds. Those background requests carry X-Background, so they do not
+    // count as activity (IdleTimeoutFilter) and a dashboard left open still signs the person out on time.
+    async function loadWidget(card) {
+        if (card.getAttribute('aria-busy') === 'true' && card.dataset.loaded) return;     // already on its way
+        const body = card.querySelector('.widget-body');
+        card.setAttribute('aria-busy', 'true');
+        card.dataset.loaded = '1';
+        try {
+            const res = await fetch(card.dataset.src, { headers: { 'X-Background': '1' }, credentials: 'same-origin', cache: 'no-store' });
+            if (res.redirected) { location.assign(res.url); return; }   // signed out meanwhile: go where the server sent us (sign-in)
+            if (!res.ok) throw new Error(String(res.status));
+            body.innerHTML = await res.text();
+        } catch {
+            body.innerHTML = '<p class="widget-state is-error" role="alert">This card could not be loaded. ' +
+                '<button type="button" class="widget-retry" data-reload>Try again</button></p>';
+        } finally {
+            card.removeAttribute('aria-busy');
+        }
+    }
+
+    function loadWidgets() {
+        document.querySelectorAll('[data-widget]').forEach((card) => {
+            loadWidget(card);
+            const every = Number(card.dataset.refresh) * 1000;
+            if (every > 0) {
+                const timer = setInterval(() => {
+                    if (!card.isConnected) clearInterval(timer);
+                    else if (!document.hidden && card.getAttribute('aria-busy') !== 'true') loadWidget(card);
+                }, every);
+            }
+        });
+    }
+
+    document.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-reload]')?.closest('[data-widget]');
+        if (card && card.getAttribute('aria-busy') !== 'true') loadWidget(card);
+    });
+    loadWidgets();
+
     document.addEventListener('change', (e) => {
         if (e.target.matches('select[data-autosubmit]')) {
             e.target.form.submit();
@@ -324,6 +365,7 @@ async function findConflicts(uploadUrl, parentKey, items) {
             return;
         }
         document.querySelector('main.content').replaceWith(main);
+        loadWidgets();
         document.querySelector('header.topbar').replaceWith(side);
         const oldNav = document.querySelector('aside.sidebar');
         if (nav && oldNav) oldNav.replaceWith(nav);
