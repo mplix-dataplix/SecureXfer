@@ -13,7 +13,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <!--/* A page may set refreshSeconds (th:with on <html>) to reload itself. */-->
     <meta th:if="${refreshSeconds != null}" http-equiv="refresh" th:attr="content=${refreshSeconds}">
-    <title th:text="${title} + ' - My Drive'">My Drive</title>
+    <title th:text="${title} + ' - SecureXfer'">SecureXfer</title>
     <link rel="icon" type="image/png" th:href="@{/img/logo.png}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
     <!--/* Signed-out and error pages may not have a CSRF token. */-->
@@ -63,7 +63,7 @@
 <svg th:fragment="icon(name)" class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use th:attr="href=|#i-${name}|"/></svg>
 
 <div th:fragment="authBrand" class="brand-mark">
-    <img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>My Drive</span>
+    <img class="brand-logo" th:src="@{/img/logo.png}" alt=""><span>SecureXfer</span>
 </div>
 
 <div th:fragment="passwordInput(id, autocomplete, describedby)" class="input-wrapper">
@@ -88,7 +88,7 @@
         <div class="side-head">
             <a class="brand-mark" th:href="@{|${navBase}/dashboard|}">
                 <img class="brand-logo" th:src="@{/img/logo.png}" alt="">
-                <span>My Drive</span>
+                <span>SecureXfer</span>
             </a>
             <label for="side-collapse" class="side-toggle side-toggle-desk" title="Collapse or expand the sidebar">
                 <svg th:replace="~{fragments/layout :: icon('panel')}"></svg>
@@ -185,7 +185,7 @@
                     <th:block th:case="'accounts-users'">User Management</th:block>
                     <th:block th:case="'roles'">Roles</th:block>
                     <th:block th:case="'profile'">Profile management</th:block>
-                    <th:block th:case="*">My Drive</th:block>
+                    <th:block th:case="*">SecureXfer</th:block>
                 </span>
             </nav>
         </div>

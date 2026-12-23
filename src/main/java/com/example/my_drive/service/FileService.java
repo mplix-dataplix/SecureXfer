@@ -776,7 +776,7 @@ public class FileService {
         }
 
         List<DriveItem> recent = new ArrayList<>();
-        Map<String, DriveItem> areas = new HashMap<>();             // in / out / auto go at the end
+        Map<String, DriveItem> areas = new HashMap<>();             // in / out / auto that already have a place in the list
         for (Map.Entry<String, List<Entry>> group : groups.entrySet()) {
             if (recent.size() >= limit && !group.getKey().startsWith("area:")) continue;
             List<Entry> list = group.getValue();
@@ -792,13 +792,12 @@ public class FileService {
                 item.setLatestName(fileNameOf(newest.file().getFilename()));
             }
             if (kind.equals("area")) areas.put(name, item);
-            else recent.add(item);
+            recent.add(item);                // in / out / auto stand where their newest upload puts them
         }
         for (String area : List.of(inDirName, outDirName, autoDirName)) {
-            DriveItem item = areas.get(area);
-            // Always listed, even when empty; auto only for admins.
-            if (item == null && (!area.equals(autoDirName) || hasAutoFolder(userId))) item = systemFolder(area, 0);
-            if (item != null) recent.add(item);
+            if (areas.containsKey(area)) continue;      // already listed above, in order of its newest upload
+            // An empty one goes last. Always listed; auto only for admins.
+            if (!area.equals(autoDirName) || hasAutoFolder(userId)) recent.add(systemFolder(area, 0));
         }
         return recent;
     }
