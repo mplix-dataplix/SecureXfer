@@ -64,6 +64,7 @@ public class DashboardController {
         if (user.can(Permission.VIEW_ADMIN_DASHBOARD) && user.can(Permission.VIEW_DASHBOARD_WIDGETS)) {
             try {
                 model.addAttribute("kpis", widgetService.summary());
+                model.addAttribute("heat", widgetService.heatmap());
             } catch (RuntimeException e) {
                 log.error("Dashboard summary failed", e);       // the page still opens
                 model.addAttribute("kpiError", true);

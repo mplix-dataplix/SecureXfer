@@ -83,6 +83,13 @@ public class DashboardWidgetDAO {
                 Timestamp.valueOf(since));
     }
 
+    /** When each real upload since the given time happened (for the heatmap). */
+    public List<LocalDateTime> uploadTimes(LocalDateTime since) {
+        return jdbcTemplate.query(
+                "select upload_time from files where ip_address is not null and ip_address <> '' and upload_time >= ?",
+                (rs, n) -> rs.getTimestamp("upload_time").toLocalDateTime(), Timestamp.valueOf(since));
+    }
+
     /**
      * Real uploads per day since the given time (shared copies carry no IP address and are left out,
      * the same rule as Upload history). Days with no upload are simply missing from the map.

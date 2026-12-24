@@ -114,6 +114,34 @@ public class DashboardWidgetService {
                 new Kpi("Completed transfers", count(completed), count(queued) + " queued", "check", null, false));
     }
 
+    public record HeatCell(long count, int level) { }
+    public record HeatRow(String label, List<HeatCell> cells) { }
+    public record Heatmap(List<HeatRow> rows, long morning, long afternoon, long night) { }
+
+    /** Uploads of the last 28 days by weekday (Sunday first) and 4-hour block. */
+    public Heatmap heatmap() {
+        long[][] n = new long[6][7];
+        long max = 0, morning = 0, afternoon = 0, total = 0;
+        for (var t : dao.uploadTimes(since(28))) {
+            int h = t.getHour();
+            long v = ++n[h / 4][t.getDayOfWeek().getValue() % 7];
+            max = Math.max(max, v);
+            total++;
+            if (h >= 5 && h < 12) morning++;
+            else if (h >= 12 && h < 17) afternoon++;
+        }
+        String[] labels = {"12am", "4am", "8am", "12pm", "4pm", "8pm"};
+        List<HeatRow> rows = new java.util.ArrayList<>();
+        for (int r = 0; r < 6; r++) {
+            List<HeatCell> cells = new java.util.ArrayList<>();
+            for (long v : n[r]) cells.add(new HeatCell(v, v == 0 ? 0 : (int) Math.ceil(v * 3.0 / max)));
+            rows.add(new HeatRow(labels[r], cells));
+        }
+        long m = total == 0 ? 0 : Math.round(morning * 100.0 / total);
+        long a = total == 0 ? 0 : Math.round(afternoon * 100.0 / total);
+        return new Heatmap(rows, m, a, total == 0 ? 0 : Math.max(0, 100 - m - a));
+    }
+
     /** {last 7 days, the 7 before them}. */
     private static long[] twoWeeks(Map<LocalDate, Long> perDay) {
         LocalDate start = LocalDate.now().minusDays(TREND_DAYS - 1L);

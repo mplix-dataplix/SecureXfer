@@ -3,6 +3,14 @@ package com.example.my_drive.config;
 import com.example.my_drive.model.Permission;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -106,11 +114,30 @@ public class SecurityConfig {
                 .contentSecurityPolicy(csp -> csp.policyDirectives(CSP))
                 .frameOptions(frame -> frame.deny()))
 
-            .addFilterBefore(new IdleTimeoutFilter(Duration.ofMinutes(timeoutMinutes)), SecurityContextHolderFilter.class);
+            .addFilterBefore(new IdleTimeoutFilter(Duration.ofMinutes(timeoutMinutes)), SecurityContextHolderFilter.class)
+            .addFilterAfter(registerMissingSession(sessionRegistry), AnonymousAuthenticationFilter.class);
 
         return http.build();
     }
 
+
+    /** A restart empties the registry while browsers stay signed in, so put those sessions back. */
+    private OncePerRequestFilter registerMissingSession(SessionRegistry registry) {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                    throws ServletException, IOException {
+                Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                HttpSession session = request.getSession(false);
+                if (session != null && auth != null && auth.isAuthenticated()
+                        && !(auth instanceof AnonymousAuthenticationToken)
+                        && registry.getSessionInformation(session.getId()) == null) {
+                    registry.registerNewSession(session.getId(), auth.getPrincipal());
+                }
+                chain.doFilter(request, response);
+            }
+        };
+    }
 
     private void loginFailed(HttpServletRequest request, HttpServletResponse response,AuthenticationException ex) throws IOException {
         String reason = ex instanceof LockedException ? "accountLocked"

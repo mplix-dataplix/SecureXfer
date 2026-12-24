@@ -3,27 +3,45 @@
 <head th:replace="~{fragments/layout :: head('Dashboard')}"></head>
 <body>
 <th:block th:replace="~{fragments/layout :: shell('dashboard')}"></th:block>
-<main class="content">
+<main class="content dash-page">
     <div class="container">
         <header class="dash-head">
-            <h1 class="page-title">Dashboard</h1>
+            <h1 class="page-title">Welcome, <span th:text="${username}">admin</span></h1>
             <p class="widget-muted" th:text="${today}">Wednesday, 23 December</p>
             <a class="btn btn-primary" th:if="${!editing and perms.contains('EDIT_DASHBOARD') and perms.contains('VIEW_DASHBOARD_WIDGETS')}"
                th:href="@{|${navBase}/dashboard?edit=true|}">Edit layout</a>
         </header>
 
         <p class="widget-state is-error" role="alert" th:if="${kpiError}">The summary figures could not be loaded. Reload the page to try again.</p>
-        <!--/* Same tiles, icons and type as "File activity" (fragments/stats). */-->
-        <div class="stat-grid kpi-row" th:if="${kpis != null}">
-            <section class="stat-tile" th:each="k : ${kpis}"
-                     th:classappend="${k.icon() == 'upload' ? 'stat-uploaded' : (k.icon() == 'folder' ? 'stat-queued' : (k.icon() == 'check' ? 'stat-done' : 'stat-total'))}">
-                <span class="stat-top">
-                    <span class="card-icon"><svg th:replace="~{fragments/layout :: icon(${k.icon()})}"></svg></span>
-                    <span class="badge" th:if="${k.change() != null}" th:classappend="${k.down()} ? 'danger' : 'ok'" th:text="${k.change()}">+2.5%</span>
-                </span>
-                <span class="stat-number" th:text="${k.value()}">24</span>
-                <span class="stat-label" th:text="${k.title()}">Total users</span>
-                <span class="stat-note" th:text="${k.note()}">1 locked</span>
+        <div class="top-row" th:if="${kpis != null}">
+            <div class="kpi-row">
+                <section class="stat-tile" th:each="k : ${kpis}">
+                    <span class="kpi-head">
+                        <svg th:replace="~{fragments/layout :: icon(${k.icon()})}"></svg>
+                        <span th:text="${k.title()}">Total users</span>
+                        <a class="kpi-go" th:if="${(k.icon() == 'upload' or k.icon() == 'folder') and perms.contains('VIEW_UPLOAD_HISTORY')}"
+                           th:href="@{|${navBase}/uploads|}" th:aria-label="|Open ${k.title()}|">↗</a>
+                    </span>
+                    <span class="kpi-value">
+                        <span class="stat-number" th:text="${k.value()}">24</span>
+                        <span class="badge" th:if="${k.change() != null}" th:classappend="${k.down()} ? 'danger' : 'ok'" th:text="${k.change()}">+2.5%</span>
+                    </span>
+                    <span class="stat-note" th:text="${k.note()}">1 locked</span>
+                </section>
+            </div>
+            <section class="card heat" th:if="${heat != null}" aria-label="Upload activity, last 28 days">
+                <h2>Upload activity</h2>
+                <p class="widget-muted">Last 28 days. Darker means more uploads.</p>
+                <div class="heat-line" th:each="r : ${heat.rows()}">
+                    <span th:text="${r.label()}">12am</span>
+                    <i th:each="c : ${r.cells()}" th:class="|lv-${c.level()}|" th:title="|${c.count()} uploads|"></i>
+                </div>
+                <div class="heat-line heat-days"><span></span><b>Sun</b><b>Mon</b><b>Tue</b><b>Wed</b><b>Thu</b><b>Fri</b><b>Sat</b></div>
+                <div class="heat-split">
+                    <span><strong th:text="|${heat.morning()}%|">0%</strong>Morning</span>
+                    <span><strong th:text="|${heat.afternoon()}%|">0%</strong>Afternoon</span>
+                    <span><strong th:text="|${heat.night()}%|">0%</strong>Evening and night</span>
+                </div>
             </section>
         </div>
 
@@ -37,11 +55,16 @@
             <svg class="art-defs" aria-hidden="true">
                 <defs>
                     <pattern id="stripes" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                        <rect width="7" height="7" fill="#5b8dea"></rect><rect width="3" height="7" fill="#2f6fe4"></rect>
+                        <rect width="7" height="7" fill="#a594ff"></rect><rect width="3" height="7" fill="#7c5cff"></rect>
                     </pattern>
                     <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0" stop-color="#b45309" stop-opacity=".3"></stop>
-                        <stop offset="1" stop-color="#b45309" stop-opacity="0"></stop>
+                        <stop offset="0" stop-color="#7c5cff" stop-opacity=".3"></stop>
+                        <stop offset="1" stop-color="#7c5cff" stop-opacity="0"></stop>
+                    </linearGradient>
+                    <linearGradient id="speed" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="180" y2="0">
+                        <stop offset="0" stop-color="#7c5cff"></stop>
+                        <stop offset=".5" stop-color="#a594ff"></stop>
+                        <stop offset="1" stop-color="#7c5cff"></stop>
                     </linearGradient>
                 </defs>
             </svg>

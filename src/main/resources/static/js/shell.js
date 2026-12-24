@@ -18,8 +18,13 @@
             if (!res.ok) throw new Error(String(res.status));
             const html = await res.text();
             const picked = [...body.querySelectorAll('input:checked')].map((input) => input.id);
+            const values = [...body.querySelectorAll('.gauge-value')].map((arc) => arc.dataset.value);
             const angles = [...body.querySelectorAll('.needle')].map((needle) => needle.dataset.angle);
             body.innerHTML = html;
+            body.querySelectorAll('.gauge-value').forEach((arc, i) => {
+                if (values[i]) arc.animate([{ strokeDasharray: `${values[i]} 100` },
+                    { strokeDasharray: `${arc.dataset.value} 100` }], 900);
+            });
             body.querySelectorAll('.needle').forEach((needle, i) => {       // move on from the last reading, not from 0
                 if (angles[i]) needle.animate([{ transform: `rotate(${angles[i]}deg)` },
                     { transform: `rotate(${needle.dataset.angle}deg)` }], 900);
