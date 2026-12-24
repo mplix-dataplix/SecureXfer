@@ -44,13 +44,13 @@
                 </defs>
             </svg>
             <div class="bento">
-                <th:block th:replace="~{fragments/widgets :: card('w-health', 'System health', 'health', 30)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-users', 'People signed in', 'users', 30)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-transfers', 'Transfers', 'transfers', 30)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-locked', 'Locked accounts', 'locked', 60)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-health', 'System health', 'health', 10)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-versions', 'Software versions', 'versions', 0)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-product', 'Product information', 'product', 0)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-customer', 'Customers', 'customer', 0)}"></th:block>
+                <th:block th:replace="~{fragments/widgets :: card('w-product', 'Product information', 'product', 0)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-trend', 'Uploads per day', 'trend', 0)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-volume', 'Data uploaded (MB)', 'volume', 0)}"></th:block>
                 <th:block th:replace="~{fragments/widgets :: card('w-recent', 'Recent uploads', 'recent', 60)}"></th:block>

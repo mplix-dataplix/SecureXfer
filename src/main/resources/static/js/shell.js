@@ -16,7 +16,15 @@
             const res = await fetch(card.dataset.src, { headers: { 'X-Background': '1' }, credentials: 'same-origin', cache: 'no-store' });
             if (res.redirected) { location.assign(res.url); return; }   // signed out meanwhile: go where the server sent us (sign-in)
             if (!res.ok) throw new Error(String(res.status));
-            body.innerHTML = await res.text();
+            const html = await res.text();
+            const picked = [...body.querySelectorAll('input:checked')].map((input) => input.id);
+            const angles = [...body.querySelectorAll('.needle')].map((needle) => needle.dataset.angle);
+            body.innerHTML = html;
+            body.querySelectorAll('.needle').forEach((needle, i) => {       // move on from the last reading, not from 0
+                if (angles[i]) needle.animate([{ transform: `rotate(${angles[i]}deg)` },
+                    { transform: `rotate(${needle.dataset.angle}deg)` }], 900);
+            });
+            picked.forEach((id) => { if ($(id)) $(id).checked = true; });   // a refresh keeps the chosen view
         } catch {
             body.innerHTML = '<p class="widget-state is-error" role="alert">This card could not be loaded. ' +
                 '<button type="button" class="widget-retry" data-reload>Try again</button></p>';
