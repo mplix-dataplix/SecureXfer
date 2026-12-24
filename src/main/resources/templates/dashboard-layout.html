@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Edit dashboard')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('dashboard')}"></th:block>
+<main class="content">
+    <div class="container">
+        <h1 class="page-title">Edit dashboard</h1>
+        <p class="widget-muted">Lower numbers come first. Width is out of 12, so widths that add up to 12 fill a row.</p>
+        <form class="card" method="post" th:action="@{|${navBase}/dashboard/layout|}">
+            <div class="widget-scroll">
+                <table class="widget-table">
+                    <thead><tr><th>Widget</th><th>Show</th><th>Position</th><th>Width</th></tr></thead>
+                    <tbody>
+                        <tr th:each="c : ${cards}">
+                            <td th:text="${c.title()}">Card</td>
+                            <td><input type="checkbox" th:name="|show_${c.name()}|" th:checked="${c.visible()}"
+                                       th:aria-label="|Show ${c.title()}|"></td>
+                            <td><input class="layout-input" type="number" min="1" max="999" required
+                                       th:name="|position_${c.name()}|" th:value="${c.position()}"
+                                       th:aria-label="|Position of ${c.title()}|"></td>
+                            <td><select class="layout-input" th:name="|width_${c.name()}|" th:aria-label="|Width of ${c.title()}|">
+                                <option th:each="w : ${widths}" th:value="${w}" th:selected="${w == c.width()}"
+                                        th:text="|${w} of 12|">4 of 12</option>
+                            </select></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="layout-actions">
+                <button class="btn btn-primary" name="scope" value="all">Save Dashboard for everyone</button>
+                <button class="btn btn-primary" name="scope" value="me">Save only for me</button>
+                <a th:href="@{|${navBase}/dashboard|}">Cancel</a>
+            </div>
+            <div class="layout-actions">
+                <button class="widget-retry" name="scope" value="me" formnovalidate
+                        th:formaction="@{|${navBase}/dashboard/layout/reset|}">Reset mine</button>
+                <button class="widget-retry" name="scope" value="all" formnovalidate
+                        th:formaction="@{|${navBase}/dashboard/layout/reset|}">Reset to default for everyone</button>
+            </div>
+        </form>
+    </div>
+</main>
+</body>
+</html>

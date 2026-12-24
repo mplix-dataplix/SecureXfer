@@ -1332,3 +1332,65 @@ main:has(.bulk-check:checked) .bulk-bar { display: flex; }
 .gauge-view .widget-big.danger { color: var(--danger); }
 @keyframes needle-sweep { from { transform: rotate(0deg); } }
 @media (prefers-reduced-motion: reduce) { .gauge .needle { animation: none; } }
+
+/* saved layout: each slot takes its chosen number of twelfths */
+.bento { grid-auto-flow: row; }
+.bento > .slot { display: flex; flex-direction: column; min-width: 0; }
+.bento > .slot > .card { flex: 1; margin: 0; }
+.span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; } .span-5 { grid-column: span 5; }
+.span-6 { grid-column: span 6; } .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
+.span-12 { grid-column: span 12; }
+@media (max-width: 1100px) {
+    .bento > .slot { grid-column: span 1; }
+    .bento > :is(.span-7, .span-8, .span-12) { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) { .bento > .slot { grid-column: 1 / -1; } }
+.layout-input { padding: .35rem .5rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.layout-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1rem; }
+
+.span-9 { grid-column: span 9; } .span-10 { grid-column: span 10; } .span-11 { grid-column: span 11; }
+.tall-1 { min-height: 14rem; }
+.tall-2 { min-height: 16rem; }
+.tall-3 { min-height: 18rem; }
+.tall-4 { min-height: 20rem; }
+.tall-5 { min-height: 22rem; }
+.tall-6 { min-height: 24rem; }
+.tall-7 { min-height: 26rem; }
+.tall-8 { min-height: 28rem; }
+.tall-9 { min-height: 30rem; }
+.tall-10 { min-height: 32rem; }
+.tall-11 { min-height: 34rem; }
+.tall-12 { min-height: 36rem; }
+.tall-13 { min-height: 38rem; }
+.tall-14 { min-height: 40rem; }
+@media (max-width: 1100px) { .bento > :is(.span-9, .span-10, .span-11) { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .bento > .slot { grid-column: 1 / -1; } }
+
+/* layout editing */
+.edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem; position: sticky; top: .5rem; z-index: 5; }
+.bento.editing { position: relative; }
+.bento.editing > .slot { position: relative; cursor: grab; touch-action: none; user-select: none; border-radius: var(--radius-lg); }
+.bento.editing > .slot > .card { pointer-events: none; border-color: var(--line-strong); transition: box-shadow .2s, border-color .2s; }
+.bento.editing > .slot:hover > .card { border-color: var(--blue); box-shadow: var(--shadow-md); }
+.bento.editing > .slot.is-off { display: none; }
+.bento.editing > .slot.is-dragging { z-index: 20; cursor: grabbing; pointer-events: none; opacity: .94; }
+.bento.editing > .slot.is-dragging > .card { box-shadow: 0 18px 40px rgba(0, 0, 0, .2); }
+.slot-close { position: absolute; top: -.6rem; right: -.6rem; z-index: 3; width: 1.8rem; height: 1.8rem; border: 0; border-radius: 50%;
+    background: var(--dark); color: #fff; font-size: 1.1rem; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s, background .15s; }
+.slot:hover > .slot-close, .slot-close:focus-visible { opacity: 1; }
+.slot-close:hover { background: var(--danger); }
+.grip { position: absolute; z-index: 2; touch-action: none; }
+.grip-x { top: 1rem; bottom: 1.6rem; right: -.4rem; width: .9rem; cursor: ew-resize; }
+.grip-y { left: 1rem; right: 1.6rem; bottom: -.4rem; height: .9rem; cursor: ns-resize; }
+.grip-xy { right: 0; bottom: 0; width: 1.6rem; height: 1.6rem; cursor: nwse-resize; }
+.grip-xy::after { content: ""; position: absolute; right: .45rem; bottom: .45rem; width: .65rem; height: .65rem; border: solid var(--blue); border-width: 0 3px 3px 0; border-radius: 0 0 3px 0; }
+.grip-x:hover, .grip-y:hover { background: var(--blue); opacity: .35; border-radius: 99px; }
+.size-tag { position: absolute; left: 50%; bottom: .6rem; transform: translateX(-50%); padding: .2rem .6rem; border-radius: 99px; background: var(--dark); color: #fff; font-size: .8rem; display: none; }
+.slot.is-resizing > .size-tag { display: block; }
+.slot.is-resizing > .card { border-color: var(--blue); }
+.tray { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+.chip { padding: .3rem .8rem; border: 1px dashed var(--line-strong); border-radius: 99px; background: transparent; font: inherit; font-size: .85rem; cursor: pointer; }
+.chip:hover { border-color: var(--blue); color: var(--blue); }
+.chip.is-gone { display: none; }
+.tray:has(.chip:not(.is-gone)) .tray-none { display: none; }
+@media (hover: none) { .slot-close { opacity: 1; } }

@@ -8,6 +8,8 @@
         <header class="dash-head">
             <h1 class="page-title">Dashboard</h1>
             <p class="widget-muted" th:text="${today}">Wednesday, 23 December</p>
+            <a class="btn btn-primary" th:if="${!editing and perms.contains('EDIT_DASHBOARD') and perms.contains('VIEW_DASHBOARD_WIDGETS')}"
+               th:href="@{|${navBase}/dashboard?edit=true|}">Edit layout</a>
         </header>
 
         <p class="widget-state is-error" role="alert" th:if="${kpiError}">The summary figures could not be loaded. Reload the page to try again.</p>
@@ -43,18 +45,38 @@
                     </linearGradient>
                 </defs>
             </svg>
-            <div class="bento">
-                <th:block th:replace="~{fragments/widgets :: card('w-users', 'People signed in', 'users', 30)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-transfers', 'Transfers', 'transfers', 30)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-locked', 'Locked accounts', 'locked', 60)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-health', 'System health', 'health', 10)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-versions', 'Software versions', 'versions', 0)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-customer', 'Customers', 'customer', 0)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-product', 'Product information', 'product', 0)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-trend', 'Uploads per day', 'trend', 0)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-volume', 'Data uploaded (MB)', 'volume', 0)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-recent', 'Recent uploads', 'recent', 60)}"></th:block>
-                <th:block th:replace="~{fragments/widgets :: card('w-top', 'Top uploaders', 'uploaders', 0)}"></th:block>
+            <form id="layout-form" class="card edit-bar" method="post" th:if="${editing}" th:action="@{|${navBase}/dashboard/layout|}">
+                <span>Drag a card to move it. Pull an edge or corner to resize.</span>
+                <button class="btn btn-primary" name="scope" value="all">Save Dashboard for everyone</button>
+                <button class="btn btn-primary" name="scope" value="me">Save only for me</button>
+                <button class="widget-retry" name="scope" value="me" th:formaction="@{|${navBase}/dashboard/layout/reset|}">Reset mine</button>
+                <button class="widget-retry" name="scope" value="all" th:formaction="@{|${navBase}/dashboard/layout/reset|}">Reset to default</button>
+                <a th:href="@{|${navBase}/dashboard|}">Cancel</a>
+            </form>
+            <div class="tray" th:if="${editing}">
+                <span class="widget-muted">Hidden:</span>
+                <button type="button" class="chip" th:each="c : ${layout}" th:attr="data-restore=${c.name()}"
+                        th:classappend="${c.visible()} ? 'is-gone'" th:text="|+ ${c.title()}|">+ Card</button>
+                <span class="widget-muted tray-none">nothing</span>
+            </div>
+            <div class="bento" th:classappend="${editing} ? 'editing'">
+                <th:block th:each="c : ${layout}">
+                    <div th:if="${editing or c.visible()}" th:class="|slot span-${c.width()} tall-${c.height()}|"
+                         th:classappend="${!c.visible()} ? 'is-off'" th:attr="data-name=${c.name()}">
+                        <th:block th:if="${editing}">
+                            <button type="button" class="slot-close" data-hide th:aria-label="|Hide ${c.title()}|">×</button>
+                            <input type="hidden" form="layout-form" data-field="position" th:name="|position_${c.name()}|" th:value="${c.position()}">
+                            <input type="hidden" form="layout-form" data-field="width" th:name="|width_${c.name()}|" th:value="${c.width()}">
+                            <input type="hidden" form="layout-form" data-field="height" th:name="|height_${c.name()}|" th:value="${c.height()}">
+                            <input type="hidden" form="layout-form" data-field="show" th:name="|show_${c.name()}|" value="on" th:disabled="${!c.visible()}">
+                            <span class="grip grip-x" data-grip="x" aria-hidden="true"></span>
+                            <span class="grip grip-y" data-grip="y" aria-hidden="true"></span>
+                            <span class="grip grip-xy" data-grip="xy" aria-hidden="true"></span>
+                            <span class="size-tag" aria-hidden="true"></span>
+                        </th:block>
+                        <th:block th:replace="~{fragments/widgets :: card(${c.id()}, ${c.title()}, ${c.name()}, ${c.refresh()})}"></th:block>
+                    </div>
+                </th:block>
             </div>
         </th:block>
     </div>

@@ -427,3 +427,135 @@ async function findConflicts(uploadUrl, parentKey, items) {
         if (running) show(location.href, undefined, false); else location.reload();
     });
 })();
+/* ------------------------------------------------ dashboard layout editing: drag, resize, hide, all animated */
+(() => {
+    'use strict';
+
+    const GLIDE = { duration: 220, easing: 'cubic-bezier(.2, .8, .2, 1)' };
+    const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
+    const field = (slot, name) => slot.querySelector(`[data-field="${name}"]`);
+    const slots = () => [...document.querySelectorAll('.bento.editing .slot')];
+
+    // Run a layout change, then let every card slide from where it was to where it is now.
+    function glide(change, skip) {
+        const before = new Map(slots().map((s) => [s, s.getBoundingClientRect()]));
+        change();
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        before.forEach((was, slot) => {
+            const now = slot.getBoundingClientRect();
+            const dx = was.left - now.left;
+            const dy = was.top - now.top;
+            if (slot !== skip && now.width && (dx || dy)) {
+                slot.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], GLIDE);
+            }
+        });
+    }
+
+    function setSize(slot, name, prefix, value) {
+        if (field(slot, name).value === String(value)) return;
+        glide(() => {
+            [...slot.classList].filter((c) => c.startsWith(prefix)).forEach((c) => slot.classList.remove(c));
+            slot.classList.add(prefix + value);
+            field(slot, name).value = value;
+        });
+    }
+
+    // Follow the pointer until it is released.
+    function track(move, done) {
+        const stop = () => {
+            removeEventListener('pointermove', move);
+            removeEventListener('pointerup', stop);
+            removeEventListener('pointercancel', stop);
+            done();
+        };
+        addEventListener('pointermove', move);
+        addEventListener('pointerup', stop);
+        addEventListener('pointercancel', stop);
+    }
+
+    function resize(slot, axis) {
+        const grid = slot.parentElement;
+        const gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const tag = slot.querySelector('.size-tag');
+        slot.classList.add('is-resizing');
+        const show = () => { tag.textContent = `${field(slot, 'width').value} of 12`; };
+        show();
+        track((e) => {
+            const box = slot.getBoundingClientRect();
+            if (axis.includes('x')) {
+                const column = (grid.clientWidth + gap) / 12;
+                setSize(slot, 'width', 'span-', clamp(Math.round((e.clientX - box.left + gap) / column), 3, 12));
+            }
+            if (axis.includes('y')) {          // steps of 2rem, from .tall-1 (14rem) to .tall-14 (40rem)
+                const wanted = (e.clientY - box.top) / rem;
+                setSize(slot, 'height', 'tall-', wanted < 13 ? 0 : clamp(Math.round((wanted - 12) / 2), 1, 14));
+            }
+            show();
+        }, () => slot.classList.remove('is-resizing'));
+    }
+
+    function drag(slot, start) {
+        const grid = slot.parentElement;
+        const box = slot.getBoundingClientRect();
+        const grabX = start.clientX - box.left;
+        const grabY = start.clientY - box.top;
+        let settled = 0;
+        slot.classList.add('is-dragging');
+        track((e) => {
+            if (e.clientY < 70) scrollBy(0, -14);
+            else if (e.clientY > innerHeight - 70) scrollBy(0, 14);
+            const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.slot');
+            if (over && over !== slot && over.parentElement === grid && performance.now() > settled) {
+                const forward = slot.compareDocumentPosition(over) & Node.DOCUMENT_POSITION_FOLLOWING;
+                glide(() => grid.insertBefore(slot, forward ? over.nextSibling : over), slot);
+                settled = performance.now() + GLIDE.duration;      // wait for the slide before swapping again
+            }
+            const home = grid.getBoundingClientRect();             // the card itself stays under the pointer
+            slot.style.transform = `translate(${e.clientX - grabX - home.left - slot.offsetLeft}px, `
+                + `${e.clientY - grabY - home.top - slot.offsetTop}px) scale(1.02)`;
+        }, () => {
+            const from = slot.style.transform || 'none';
+            slot.style.transform = '';
+            slot.classList.remove('is-dragging');
+            slot.animate([{ transform: from }, { transform: 'none' }], GLIDE);
+        });
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+        const slot = e.target.closest('.bento.editing .slot');
+        if (!slot || e.button !== 0 || e.target.closest('[data-hide]')) return;
+        e.preventDefault();
+        const grip = e.target.closest('[data-grip]');
+        if (grip) resize(slot, grip.dataset.grip);
+        else drag(slot, e);
+    });
+
+    function setShown(slot, shown) {
+        field(slot, 'show').disabled = !shown;
+        document.querySelector(`[data-restore="${slot.dataset.name}"]`).classList.toggle('is-gone', shown);
+        glide(() => slot.classList.toggle('is-off', !shown));
+    }
+
+    document.addEventListener('click', (e) => {
+        const close = e.target.closest('.editing [data-hide]');
+        if (close) {
+            const slot = close.closest('.slot');
+            slot.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.9)' }], { duration: 160 })
+                .onfinish = () => setShown(slot, false);
+        }
+        const chip = e.target.closest('[data-restore]');
+        if (chip) {
+            const slot = document.querySelector(`.bento.editing .slot[data-name="${chip.dataset.restore}"]`);
+            setShown(slot, true);
+            slot.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], GLIDE);
+            slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    });
+
+    // the order on screen is the order that gets saved
+    document.addEventListener('submit', (e) => {
+        if (e.target.id !== 'layout-form') return;
+        document.querySelectorAll('.bento .slot').forEach((slot, i) => { field(slot, 'position').value = (i + 1) * 10; });
+    });
+})();

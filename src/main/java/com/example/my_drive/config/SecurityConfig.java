@@ -66,6 +66,8 @@ public class SecurityConfig {
                 .requestMatchers("/*/roles/**").hasAuthority(Permission.MANAGE_ROLES.name())
                 .requestMatchers("/*/dashboard/widgets/**").hasAuthority(Permission.VIEW_DASHBOARD_WIDGETS.name())
 
+                .requestMatchers("/*/dashboard/layout/**").hasAuthority(Permission.EDIT_DASHBOARD.name())
+
                 // The features everyone who is signed in has ("/dashboard" only sends them on to their own area).
                 .requestMatchers("/dashboard", "/*/dashboard", "/*/drive/**", "/*/profile/**").authenticated()
 

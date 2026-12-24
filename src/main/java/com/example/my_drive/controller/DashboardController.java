@@ -2,6 +2,7 @@ package com.example.my_drive.controller;
 
 import com.example.my_drive.model.Permission;
 import com.example.my_drive.model.User;
+import com.example.my_drive.service.DashboardLayoutService;
 import com.example.my_drive.service.DashboardService;
 import com.example.my_drive.service.DashboardWidgetService;
 import com.example.my_drive.service.UserService;
@@ -13,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -25,13 +27,16 @@ public class DashboardController {
     private static final Logger log = LoggerFactory.getLogger(DashboardController.class);
 
     private final DashboardWidgetService widgetService;
+    private final DashboardLayoutService layoutService;
     private final long timeoutMinutes;
     private final UserService userService;
     private final DashboardService dashboardService;
 
     public DashboardController(@Value("${app.session.timeout-minutes}") long timeoutMinutes,
                                UserService userService, DashboardService dashboardService,
-                               DashboardWidgetService widgetService) {
+                               DashboardWidgetService widgetService,
+                               DashboardLayoutService layoutService) {
+        this.layoutService = layoutService;
         this.widgetService = widgetService;
         this.timeoutMinutes = timeoutMinutes;
         this.userService = userService;
@@ -46,7 +51,8 @@ public class DashboardController {
 
     /** The same page in every area; the person's access picks the view. */
     @GetMapping("/{area}/dashboard")
-    public String dashboard(Authentication authentication, Model model) {
+    public String dashboard(Authentication authentication, Model model,
+                            @RequestParam(value = "edit", defaultValue = "false") boolean edit) {
         User user = userService.findByUsername(authentication.getName());
         if (user == null) {
             throw new AccessDeniedException("Unknown account");
@@ -63,6 +69,10 @@ public class DashboardController {
                 model.addAttribute("kpiError", true);
             }
         }
+        model.addAttribute("editing", edit && user.can(Permission.EDIT_DASHBOARD)
+                && user.can(Permission.VIEW_DASHBOARD_WIDGETS));
+        model.addAttribute("layout",
+                layoutService.cardsFor(user.getUserId(), user.can(Permission.EDIT_DASHBOARD)));
         return user.can(Permission.VIEW_ADMIN_DASHBOARD) ? "admin-dashboard" : "dashboard";
     }
 }
