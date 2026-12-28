@@ -142,6 +142,10 @@
 
             <div class="side-divider"></div>
             <p class="side-label">Settings</p>
+            <a class="side-link" title="Network" th:if="${perms.contains('MANAGE_NETWORK')}" th:href="@{|${navBase}/network|}" th:classappend="${active == 'network'} ? 'active'">
+                <svg th:replace="~{fragments/layout :: icon('panel')}"></svg>
+                <span class="lbl">Network</span>
+            </a>
             <a class="side-link" title="Profile management" th:href="@{|${navBase}/profile|}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
                 <span class="lbl">Profile management</span>
@@ -184,6 +188,7 @@
                     <th:block th:case="'accounts-reset'">Reset password</th:block>
                     <th:block th:case="'accounts-users'">User Management</th:block>
                     <th:block th:case="'roles'">Roles</th:block>
+                    <th:block th:case="'network'">Network</th:block>
                     <th:block th:case="'profile'">Profile management</th:block>
                     <th:block th:case="*">SecureXfer</th:block>
                 </span>

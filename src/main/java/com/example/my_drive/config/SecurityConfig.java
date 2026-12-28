@@ -72,6 +72,7 @@ public class SecurityConfig {
                 .requestMatchers("/*/uploads/**").hasAuthority(Permission.VIEW_UPLOAD_HISTORY.name())
                 .requestMatchers("/*/share-reports/**").hasAuthority(Permission.VIEW_SHARE_REPORTS.name())
                 .requestMatchers("/*/roles/**").hasAuthority(Permission.MANAGE_ROLES.name())
+                .requestMatchers("/*/network/**").hasAuthority(Permission.MANAGE_NETWORK.name())
                 .requestMatchers("/*/dashboard/widgets/**").hasAuthority(Permission.VIEW_DASHBOARD_WIDGETS.name())
 
                 .requestMatchers("/*/dashboard/layout/**").hasAuthority(Permission.EDIT_DASHBOARD.name())

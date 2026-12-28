@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Network')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('network')}"></th:block>
+<main class="content">
+<div class="container" th:with="base=|${navBase}/network|">
+    <h1 class="page-title">Network</h1>
+
+    <section class="card" th:if="${change}">
+        <h2>Confirm this change</h2>
+        <p class="alert alert-warn">This can disconnect you and everyone else. Unless you keep it within
+            <span th:text="${seconds}">120</span> seconds, the old settings come back.</p>
+        <p th:each="line : ${change.summary()}" th:text="${line}"></p>
+        <p th:if="${change.newAddress()}">Afterwards, open
+            <strong th:text="|${scheme}://${change.newAddress()}:${port}|"></strong>,
+            sign in, go to Network and select <strong>Keep new settings</strong>.</p>
+        <form method="post" th:action="@{|${base}/apply|}"><button class="btn btn-danger">Apply now</button>
+            <a th:href="@{${base}}">Cancel</a></form>
+    </section>
+
+    <section class="card" th:if="${pending}">
+        <p class="alert alert-warn">A change is waiting to be kept.</p>
+        <form method="post" th:action="@{|${base}/keep|}"><button class="btn btn-primary">Keep new settings</button>
+            <button class="widget-retry" th:formaction="@{|${base}/revert|}">Undo now</button></form>
+    </section>
+
+    <th:block th:if="${now}">
+        <form class="card" method="post" th:action="@{|${base}/settings|}">
+            <h2>IP settings</h2>
+            <p class="widget-muted" th:text="|${now.connection()} (${now.device()})|"></p>
+            <div class="form-group"><label for="a">IP address</label><input id="a" class="form-control" name="address" th:value="${now.address()}" required></div>
+            <div class="form-group"><label for="m">Subnet mask or prefix</label><input id="m" class="form-control" name="mask" th:value="${now.prefix()}" required></div>
+            <div class="form-group"><label for="g">Gateway</label><input id="g" class="form-control" name="gateway" th:value="${now.gateway()}" required></div>
+            <div class="form-group"><label for="d">DNS servers (comma separated)</label><input id="d" class="form-control" name="dns" th:value="${now.dns()}"></div>
+            <button class="btn btn-primary">Review change</button>
+        </form>
+
+        <section class="card">
+            <h2>Routing table</h2>
+            <div class="widget-scroll"><table class="widget-table">
+                <thead><tr><th>Destination</th><th>Gateway</th><th>Interface</th></tr></thead>
+                <tbody><tr th:each="r : ${routes}"><td th:text="${r.destination()}"></td><td th:text="${r.gateway()}"></td><td th:text="${r.device()}"></td></tr></tbody>
+            </table></div>
+            <h2>Added routes</h2>
+            <p class="widget-muted" th:if="${saved.isEmpty()}">None.</p>
+            <form method="post" th:each="s : ${saved}" th:action="@{|${base}/routes/remove|}">
+                <span th:text="${s}"></span> <button class="widget-retry" name="route" th:value="${s}">Remove</button>
+            </form>
+        </section>
+
+        <form class="card" method="post" th:action="@{|${base}/routes|}">
+            <h2>Add route</h2>
+            <div class="form-group"><label for="ra">Address</label><input id="ra" class="form-control" name="address" placeholder="192.168.50.0" required></div>
+            <div class="form-group"><label for="rm">Netmask or prefix</label><input id="rm" class="form-control" name="mask" placeholder="255.255.255.0" required></div>
+            <div class="form-group"><label for="rg">Gateway</label><input id="rg" class="form-control" name="gateway" required></div>
+            <button class="btn btn-primary">Review change</button>
+        </form>
+    </th:block>
+</div>
+</main>
+</body>
+</html>
