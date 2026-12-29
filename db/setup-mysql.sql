@@ -104,3 +104,31 @@ CREATE TABLE IF NOT EXISTS shares (
     INDEX idx_shares_upload (upload_timestamp),
     INDEX idx_shares_sender (sender, upload_timestamp)
 );
+
+-- Dashboard permissions (ADMIN and SUPER_ADMIN)
+INSERT IGNORE INTO role_permissions (role_id, permission)
+SELECT r.role_id, p.permission
+FROM roles r
+JOIN (SELECT 'VIEW_DASHBOARD_WIDGETS' AS permission
+      UNION ALL SELECT 'EDIT_DASHBOARD') p
+WHERE r.name IN ('ADMIN', 'SUPER_ADMIN');
+
+-- Network and Date and time (SUPER_ADMIN only)
+INSERT IGNORE INTO role_permissions (role_id, permission)
+SELECT r.role_id, p.permission
+FROM roles r
+JOIN (SELECT 'MANAGE_NETWORK' AS permission
+      UNION ALL SELECT 'MANAGE_TIME') p
+WHERE r.name = 'SUPER_ADMIN';
+
+
+-- Saved dashboard layouts; user_id 0 is the layout for everyone, so there is no foreign key.
+CREATE TABLE IF NOT EXISTS dashboard_layout (
+    user_id  BIGINT      NOT NULL,
+    widget   VARCHAR(30) NOT NULL,
+    position INT         NOT NULL,
+    width    TINYINT     NOT NULL,
+    visible  BOOLEAN     NOT NULL DEFAULT TRUE,
+    height   TINYINT     NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, widget)
+);
