@@ -31,6 +31,13 @@ Activate a connection
 Changing automatic to manual in IPV4 configuration
 
 
+echo "$(whoami) ALL=(root) NOPASSWD: /usr/bin/nmcli" | sudo tee /etc/sudoers.d/my-drive
+sudo chmod 440 /etc/sudoers.d/my-drive
+sudo visudo -cf /etc/sudoers.d/my-drive
+sudo -k
+sudo -n /usr/bin/nmcli --version
+It should print the version without asking for a password.
+
 
 NETWORK TIME PROTOCOL
 synchronizes the system clock wih remote time servers. 
@@ -76,3 +83,10 @@ sudo systemct start chronyd
 sudo systemctl stop chronyd 
 sudo systemctl restart chronyd 
 
+sudo install -m 755 -o root -g root mydrive-ntp /usr/local/sbin/mydrive-ntp
+ls -l /usr/local/sbin/mydrive-ntp
+echo "$(whoami) ALL=(root) NOPASSWD: /usr/local/sbin/mydrive-ntp" | sudo tee /etc/sudoers.d/my-drive-ntp
+sudo chmod 440 /etc/sudoers.d/my-drive-ntp
+sudo visudo -cf /etc/sudoers.d/my-drive-ntp
+sudo -n /usr/local/sbin/mydrive-ntp check
+sudo /usr/local/sbin/mydrive-ntp check
