@@ -1541,3 +1541,13 @@ body:has(> aside.sidebar) > .topbar {
 /* grey page background everywhere; panels and cards stay white so text remains easy to read */
 body, body:has(> aside.sidebar) > .content { background: #e9eaed; }
 body:has(> aside.sidebar) > .content :is(.panel, .card, .card:has(.data-table)) { background-color: #fff; }
+
+/* Date and time status */
+.ntp-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin: .75rem 0 1rem; }
+.ntp-status > div { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 12px; }
+.ntp-status span { font-size: .8rem; color: var(--ink-3); }
+
+/* the manual-time warning pops up only while that field is being used */
+.time-note { display: none; position: fixed; right: 1rem; bottom: 1rem; z-index: 60; max-width: 24rem; margin: 0; box-shadow: 0 12px 30px -10px rgba(16, 18, 20, .35); }
+.time-field:focus-within .time-note { display: block; }
+@media (max-width: 520px) { .time-note { left: 1rem; max-width: none; } }

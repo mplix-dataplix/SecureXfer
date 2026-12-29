@@ -22,7 +22,8 @@ public enum Permission {
     MANAGE_USERS("Manage users", "Add, edit, lock, unlock and delete accounts."),
     RESET_PASSWORDS("Reset passwords", "Set a new password for another account."),
     MANAGE_ROLES("Manage roles", "Create roles and choose what each role can do."),
-    MANAGE_NETWORK("Network", "Change the server's IP address, gateway, DNS and routes.");
+    MANAGE_NETWORK("Network", "Change the server's IP address, gateway, DNS and routes."),
+    MANAGE_TIME("Date and time", "Set NTP servers, timezone and system time.");
 
     private final String label;
     private final String description;

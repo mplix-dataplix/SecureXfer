@@ -1,0 +1,78 @@
+NETWORK MANAGER
+Manages network connection
+lo- loopback interface
+enp3s0- ethernet
+wlp2s0- wireless
+
+Checking network interfaces and connections
+nmcli device status
+nmcli connection show 
+nmcli connection show --active
+ip -4 addr 
+ip -4 route
+
+DHCP configuration
+Dynamic hos configuration protocol- automatically assigns network settings to a device 
+Static ip configuration- manually assigned and remains associated with connection profile
+
+Adding and removing routes 
+sudo nmcli connection modify "CONNECTION_NAME"+ipv4.routes "192.168.50.0/24 192.168.1.1"
+sudo nmcli connection up "CONNECTION_NAME"
+ip -4 route
+
+Adding temporary route 
+sudo ip route add 192.168.50.0/24 via 192.168.1.1
+Remove route 
+sudo ip route del 192.168.50.0/24
+
+Using nmtui
+Edit the connection- modifying an existing connection's ip address
+Activate a connection
+Changing automatic to manual in IPV4 configuration
+
+
+
+NETWORK TIME PROTOCOL
+synchronizes the system clock wih remote time servers. 
+
+Chrony consiss of
+-chronyd: background service that synchronizes the system clock 
+-chronyc: command line utility used to monitor and control Chrony 
+
+systemctl status chronyd: checking status of chronyd 
+timedatectl status: time, timezone and synchornization
+chronyc tracking: synchronization info
+chronyc sources -v: avaliale ntp sources
+
+chrony source indicators 
+*-selected sync source 
++- acceotable source 
+- -source not cirrently selected 
+
+Configuring two NTP servers 
+/etc/chrony.conf --> chrony configuration 
+sudo nano /etc/chrony.conf 
+
+add two server entries:
+server 0.in.pool.ntp.org iburst 
+server 1.in.pool.ntp.org.iburst 
+
+sudo systemctl restart chronyd 
+chronyc sources -v 
+
+Configuring timezone
+timedatectl
+timedatectl list-timezones
+sudo timedatectl set-timezone Asia/Kolkata
+timedatectl status 
+
+Manually setting system time
+sudo timedatectl set-ntp false
+sudo timedatectl set-time "2026-12-29 15:30:00"
+sudo timedatectl set-ntp true 
+
+Starting, stopping and checking chronyd 
+sudo systemct start chronyd 
+sudo systemctl stop chronyd 
+sudo systemctl restart chronyd 
+

@@ -73,6 +73,7 @@ public class SecurityConfig {
                 .requestMatchers("/*/share-reports/**").hasAuthority(Permission.VIEW_SHARE_REPORTS.name())
                 .requestMatchers("/*/roles/**").hasAuthority(Permission.MANAGE_ROLES.name())
                 .requestMatchers("/*/network/**").hasAuthority(Permission.MANAGE_NETWORK.name())
+                .requestMatchers("/*/ntp/**").hasAuthority(Permission.MANAGE_TIME.name())
                 .requestMatchers("/*/dashboard/widgets/**").hasAuthority(Permission.VIEW_DASHBOARD_WIDGETS.name())
 
                 .requestMatchers("/*/dashboard/layout/**").hasAuthority(Permission.EDIT_DASHBOARD.name())

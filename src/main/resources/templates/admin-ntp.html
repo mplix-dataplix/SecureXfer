@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Date and time')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('ntp')}"></th:block>
+<main class="content">
+<div class="container" th:with="base=|${navBase}/ntp|">
+    <h1 class="page-title">Date and time</h1>
+    <p class="alert alert-error" role="alert" th:if="${failed}" th:text="${failed}"></p>
+    <th:block th:if="${now}">
+        <section class="card">
+            <h2>System time</h2>
+            <p class="widget-big" data-clock th:attr="data-epoch=${now.epoch()},data-zone=${now.zone()}">--:--:--</p>
+            <p class="widget-muted" th:text="${now.zone()}"></p>
+            <div class="ntp-status">
+                <div><span>Time service</span>
+                    <strong class="badge" th:classappend="${now.running()} ? 'ok' : 'danger'" th:text="${now.running()} ? '● Running' : '● Stopped'"></strong></div>
+                <div><span>Automatic sync</span>
+                    <strong class="badge" th:classappend="${now.automatic()} ? 'ok' : 'danger'" th:text="${now.automatic()} ? '● On' : '● Off'"></strong></div>
+                <div><span>Clock</span>
+                    <strong class="badge" th:classappend="${now.synced()} ? 'ok' : 'warn'" th:text="${now.synced()} ? '● Synchronised' : '● Not synchronised'"></strong></div>
+            </div>
+            <p class="widget-muted" th:unless="${now.automatic()}">The clock is set manually and can drift.</p>
+            <p class="widget-muted" th:if="${now.automatic() and !now.synced()}">Synchronising can take a minute. Reload to check again.</p>
+            <form method="post">
+                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                <button class="btn btn-primary" th:formaction="@{|${base}/start|}">Start service</button>
+                <button class="btn btn-danger" th:formaction="@{|${base}/stop|}">Stop service</button>
+            </form>
+        </section>
+        <form class="card" method="post" th:action="@{${base}}">
+            <div class="form-group"><label for="p">Primary NTP server</label><input id="p" class="form-control" name="primary" th:value="${now.primary()}" required></div>
+            <div class="form-group"><label for="s">Secondary NTP server</label><input id="s" class="form-control" name="secondary" th:value="${now.secondary()}" required></div>
+            <div class="form-group"><label for="z">Timezone</label><select id="z" class="form-control" name="zone">
+                <option th:each="z : ${zones}" th:value="${z}" th:text="${z}" th:selected="${z == now.zone()}"></option>
+            </select></div>
+            <div class="form-group time-field"><label for="t">Set time manually (optional)</label><input id="t" class="form-control" type="datetime-local" step="1" name="time">
+                <p class="alert alert-warn time-note" role="status">Setting a time turns automatic sync off. A large jump can also sign people out.
+                    Leave the field empty to keep the clock as it is.</p>
+            </div>
+            <button class="btn btn-primary">Save</button>
+        </form>
+    </th:block>
+</div>
+</main>
+</body>
+</html>

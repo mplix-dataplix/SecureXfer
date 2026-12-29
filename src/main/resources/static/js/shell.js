@@ -564,3 +564,11 @@ async function findConflicts(uploadUrl, parentKey, items) {
         document.querySelectorAll('.bento .slot').forEach((slot, i) => { field(slot, 'position').value = (i + 1) * 10; });
     });
 })();
+// Live server clock (Date and time page)
+document.querySelectorAll('[data-clock]').forEach(function (el) {
+    var ahead = Number(el.dataset.epoch) - Date.now();
+    var format = new Intl.DateTimeFormat('en-GB', { timeZone: el.dataset.zone, dateStyle: 'full', timeStyle: 'medium' });
+    function tick() { el.textContent = format.format(new Date(Date.now() + ahead)); }
+    tick();
+    setInterval(tick, 1000);
+});
