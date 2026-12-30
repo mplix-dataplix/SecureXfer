@@ -90,3 +90,53 @@ sudo chmod 440 /etc/sudoers.d/my-drive-ntp
 sudo visudo -cf /etc/sudoers.d/my-drive-ntp
 sudo -n /usr/local/sbin/mydrive-ntp check
 sudo /usr/local/sbin/mydrive-ntp check
+
+
+
+
+SYSLOG AND REMOTE LOG FORWARDING
+recording system and application events
+Linux systems generate logs for kernel messages, authentication attempts, network events, 
+rsyslog- logging service that collects, processes, stores and forwards log messages 
+
+sudo sytemctl status rsyslog 
+
+Remote forwarding allows one machine to send its logs o another machine for centralized storage and monitoring 
+configuration file in etc/rsyslog.conf 
+
+sudo nano etc/rsyslog.d/20-local-receiver.conf 
+Add configuration for TCP forward
+module(load="imtcp")
+
+input(
+    type="imtcp"
+    port="514"
+)
+
+if ($programname == "remote-test") then {
+    action(type="omfile" file="/var/log/remote-test.log")
+    stop
+}
+
+configuration file for sender 
+sudo nano etc/ryslog.d/30-local-forward.conf 
+if ($programname == "remote-test") then {
+    action(
+        type="omfwd"
+        target="127.0.0.1"
+        port="514"
+        protocol="tcp"
+        queue.type="linkedList"
+    )
+}
+
+Sending test message 
+logger -t test-app "Test message from system"
+sudo tail -f /var/log/remote.log 
+sudo cat /var/log/remote-test.log
+
+TCP:
+nc -kl 5514 
+UDP:
+sudo tcpdump -i lo -A udp port 5514
+

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head th:replace="~{fragments/layout :: head('Syslog')}"></head>
+<body>
+<th:block th:replace="~{fragments/layout :: shell('syslog')}"></th:block>
+<main class="content">
+<div class="container">
+    <h1 class="page-title">Syslog</h1>
+    <p class="alert alert-error" role="alert" th:if="${failed}" th:text="${failed}"></p>
+    <form class="card" method="post" th:action="@{|${navBase}/syslog|}">
+        <div class="form-group"><label><input type="checkbox" name="enabled" value="true" th:checked="${c.enabled()}"> Enable forwarding</label></div>
+        <div class="form-group"><label for="h">Server IP or host name</label><input id="h" class="form-control" name="host" th:value="${c.host()}" required></div>
+        <div class="form-group"><label for="p">Port (usually 514, or 6514 for TLS)</label><input id="p" class="form-control" type="number" min="1" max="65535" name="port" th:value="${c.port()}" required></div>
+        <div class="form-group"><label for="pr">Protocol</label><select id="pr" class="form-control" name="protocol">
+            <option th:each="x : ${protocols}" th:value="${x}" th:text="${x}" th:selected="${x == c.protocol()}"></option></select></div>
+        <div class="form-group"><label for="f">Facility</label><select id="f" class="form-control" name="facility">
+            <option value="1" th:selected="${c.facility() == 1}">user</option>
+            <option th:each="n : ${#numbers.sequence(16, 23)}" th:value="${n}" th:text="|local${n - 16}|" th:selected="${n == c.facility()}"></option></select></div>
+        <div class="form-group"><label for="s">Minimum severity</label><select id="s" class="form-control" name="severity">
+            <option th:each="x : ${severities}" th:value="${x}" th:text="${x}" th:selected="${x == c.severity()}"></option></select></div>
+        <div class="form-group"><label for="a">App name</label><input id="a" class="form-control" name="appName" th:value="${c.appName()}" required></div>
+        <button class="btn btn-primary" name="action" value="save">Save</button>
+        <button class="btn" name="action" value="test">Test connection</button>
+    </form>
+</div>
+</main>
+</body>
+</html>

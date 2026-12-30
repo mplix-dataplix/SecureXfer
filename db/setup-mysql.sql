@@ -132,3 +132,7 @@ CREATE TABLE IF NOT EXISTS dashboard_layout (
     height   TINYINT     NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, widget)
 );
+
+-- Syslog (SUPER_ADMIN only)
+INSERT IGNORE INTO role_permissions (role_id, permission)
+SELECT role_id, 'MANAGE_SYSLOG' FROM roles WHERE name = 'SUPER_ADMIN';

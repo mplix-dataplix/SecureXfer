@@ -58,6 +58,7 @@
     <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.5 9.5 17 19 7.5"/></symbol>
     <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.400-3.8 9c-2.6-2.6-3.8-5.6-3.8-9s1.2-6.4 3.8-9z"/></symbol>
+    <symbol id="i-syslog" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7M17 15l4 3-4 3"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></symbol>
 </svg>
@@ -152,6 +153,10 @@
                 <svg th:replace="~{fragments/layout :: icon('clock')}"></svg>
                 <span class="lbl">Date and time</span>
             </a>
+            <a class="side-link" title="Syslog" th:if="${perms.contains('MANAGE_SYSLOG')}" th:href="@{|${navBase}/syslog|}" th:classappend="${active == 'syslog'} ? 'active'">
+                <svg th:replace="~{fragments/layout :: icon('syslog')}"></svg>
+                <span class="lbl">Syslog</span>
+            </a>
             <a class="side-link" title="Profile management" th:href="@{|${navBase}/profile|}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
                 <span class="lbl">Profile management</span>
@@ -196,6 +201,7 @@
                     <th:block th:case="'roles'">Roles</th:block>
                     <th:block th:case="'network'">Network</th:block>
                     <th:block th:case="'ntp'">Date and time</th:block>
+                    <th:block th:case="'syslog'">Syslog</th:block>
                     <th:block th:case="'profile'">Profile management</th:block>
                     <th:block th:case="*">SecureXfer</th:block>
                 </span>
