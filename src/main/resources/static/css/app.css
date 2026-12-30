@@ -1551,3 +1551,10 @@ body:has(> aside.sidebar) > .content :is(.panel, .card, .card:has(.data-table)) 
 .time-note { display: none; position: fixed; right: 1rem; bottom: 1rem; z-index: 60; max-width: 24rem; margin: 0; box-shadow: 0 12px 30px -10px rgba(16, 18, 20, .35); }
 .time-field:focus-within .time-note { display: block; }
 @media (max-width: 520px) { .time-note { left: 1rem; max-width: none; } }
+
+/* Settings dropdown in the sidebar */
+.side-group > summary { cursor: pointer; list-style: none; }
+.side-group > summary::-webkit-details-marker { display: none; }
+.side-group > summary .side-caret { margin-left: auto; transition: transform .15s; }
+.side-group[open] > summary .side-caret { transform: rotate(90deg); }
+#side-collapse:not(:checked) ~ .sidebar .side-group > a.side-link { margin-left: 1.25rem; }

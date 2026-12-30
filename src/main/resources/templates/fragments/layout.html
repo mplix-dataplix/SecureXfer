@@ -59,6 +59,7 @@
     <symbol id="i-check" viewBox="0 0 24 24"><polyline points="5 12.5 9.5 17 19 7.5"/></symbol>
     <symbol id="i-network" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.400-3.8 9c-2.6-2.6-3.8-5.6-3.8-9s1.2-6.4 3.8-9z"/></symbol>
     <symbol id="i-syslog" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7M17 15l4 3-4 3"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></symbol>
 </svg>
@@ -144,7 +145,14 @@
             </th:block>
 
             <div class="side-divider"></div>
-            <p class="side-label">Settings</p>
+            <p class="side-label">System</p>
+            <details class="side-group" th:if="${perms.contains('MANAGE_NETWORK') or perms.contains('MANAGE_TIME') or perms.contains('MANAGE_SYSLOG')}"
+                     th:open="${active == 'network' or active == 'ntp' or active == 'syslog'}">
+                <summary class="side-link" title="Settings">
+                    <svg th:replace="~{fragments/layout :: icon('gear')}"></svg>
+                    <span class="lbl">Settings</span>
+                    <span class="side-caret lbl" aria-hidden="true">›</span>
+                </summary>
             <a class="side-link" title="Network" th:if="${perms.contains('MANAGE_NETWORK')}" th:href="@{|${navBase}/network|}" th:classappend="${active == 'network'} ? 'active'">
                 <svg th:replace="~{fragments/layout :: icon('network')}"></svg>
                 <span class="lbl">Network</span>
@@ -157,6 +165,7 @@
                 <svg th:replace="~{fragments/layout :: icon('syslog')}"></svg>
                 <span class="lbl">Syslog</span>
             </a>
+            </details>
             <a class="side-link" title="Profile management" th:href="@{|${navBase}/profile|}" th:classappend="${active == 'profile'} ? 'active'" th:aria-current="${active == 'profile'} ? 'page'">
                 <svg th:replace="~{fragments/layout :: icon('lock')}"></svg>
                 <span class="lbl">Profile management</span>
